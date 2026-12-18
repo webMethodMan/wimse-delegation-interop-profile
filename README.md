@@ -16,6 +16,13 @@ Autonomous and semi-autonomous agent workflows increasingly delegate across mult
 * **Single-Use Grant Lifecycle & Ambiguous Retry Recovery (`Section 3.4`):** Atomic three-state tracking (`IN_FLIGHT`, `COMMITTED`, `ABORTED`) decoupling grant redemption from side-effect execution to distinguish confirmed replay (`grant-replayed`), same-request lost-response retries (`operation-in-flight`), cross-request action retries (`action-in-flight`), and pre-dispatch halt reconciliation.
 * **Revocation Freshness & Audit Correlation (`Sections 3.5 & 4`):** Inclusive cache-age bounds (`[0, max_status_age]`), chain-wide revocation enforcement without hop leakage, and structured Gate Decision Records (`allow`, `policy`, `availability`, `could_not_verify`).
 
+## Interactive Tools
+
+Free, browser-based companion utilities for `draft-ezell-wimse-delegation-interop-profile` are available in the **[webMethodMan Toolbox](https://www.webmethodman.com/p/toolbox)** — no sign-up or server round-trips required.
+
+- **WIMSE Conformance Vector Explorer** — Filter and inspect all 22 positive (`ALLOW`) and negative (`DENY`) fixtures, mutated claims, and expected fail-closed HTTP responses directly from `vectors.json`.
+- **Header Size & Wire-Overhead Calculator** — Model `WIMSE-Delegation-Chain` byte budgets against common HTTP 431 proxy and gateway limits (Nginx/Apache, Envoy, AWS ALB, Cloudflare) in Estimator or Exact Paste mode.
+
 ---
 
 ## Repository Structure
