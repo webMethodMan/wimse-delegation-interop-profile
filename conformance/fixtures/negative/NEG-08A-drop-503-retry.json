@@ -1,0 +1,101 @@
+{
+  "id": "NEG-08a",
+  "title": "Synchronous status 503 with P1 burned then fresh DPoP proof P2 retry",
+  "section_ref": "Section 7 (#sec-neg-matrix)",
+  "binding": "mcp-http",
+  "now_unix": 1765640000,
+  "trust_anchors": {
+    "target_audience": "https://mcp.example.org/tools/write",
+    "max_status_age_secs": 300,
+    "clock_skew_secs": 30,
+    "tda_jwks": {
+      "keys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "kid": "tda-key-01",
+          "alg": "ES256",
+          "iss": "https://tda.example.org",
+          "allowed_algs": ["ES256"],
+          "max_depth_ceiling": 3
+        }
+      ]
+    }
+  },
+  "status_list": {
+    "resolved_at_unix": 1765639600,
+    "refresh_available": false,
+    "endpoint_reachable": false,
+    "revoked_jtis": []
+  },
+  "jti_state": {
+    "single_use": true,
+    "prior_entries": [
+      {
+        "jti": "leaf-jti-08a",
+        "action_id": "act-08a",
+        "operation_id": "op-08a",
+        "state": "UNSEEN",
+        "requires_prior_reservation": true
+      }
+    ]
+  },
+  "request": {
+    "method": "POST",
+    "uri": "https://mcp.example.org/tools/write",
+    "operation_id": "op-08a",
+    "action_id": "act-08a",
+    "headers": {
+      "Authorization": "DPoP example-leaf-token",
+      "DPoP": "example-dpop-proof-p1"
+    },
+    "body": {
+      "tool": "write_doc"
+    }
+  },
+  "retry_trace": {
+    "dpop_proof_p1_jti": "dpop-p1-jti",
+    "dpop_proof_p2_jti": "dpop-p2-jti",
+    "p1_replay_http_status": 401,
+    "leaf_state_after_step_1": "UNSEEN",
+    "retry_before_exp": true,
+    "leaf_state_after_step_2": "COMMITTED",
+    "max_downstream_dispatches_on_retry": 1,
+    "resume_policy_denial_mutates_state": false
+  },
+  "grant_chain": [
+    {
+      "token": "example-root-token",
+      "decoded_claims": {
+        "iss": "https://tda.example.org",
+        "sub": "principal-1",
+        "aud": "https://mcp.example.org/tools/write",
+        "jti": "leaf-jti-08a",
+        "iat": 1765639900,
+        "exp": 1765640500,
+        "del_depth": 0,
+        "del_max_depth": 2,
+        "allow_redelegation": false,
+        "cnf": {
+          "jkt": "thumbprint-01"
+        }
+      }
+    }
+  ],
+  "expected": {
+    "decision": "FAIL_CLOSED",
+    "http_status": 503,
+    "outcome_class": "availability",
+    "reason_code": "revocation_unreachable",
+    "downstream_invocations": 0,
+    "receiver_observation": {
+      "receiver_id": "https://mcp.example.org/tools/write",
+      "required_paths": ["ingress:direct", "retry:queue"],
+      "observed_paths": ["ingress:direct", "retry:queue"],
+      "denied_at_unix": 1765640000,
+      "reason_code": "revocation_unreachable",
+      "observation_deadline_unix": 1765640060,
+      "arrival_log_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  }
+}

@@ -21,7 +21,7 @@
     "id": {
       "type": "string",
       "pattern": "^(POS|NEG)-[0-9]{2}[a-z]?$",
-      "description": "Unique conformance case identifier (e.g., POS-01, NEG-10a, NEG-13)."
+      "description": "Unique conformance case identifier (e.g., POS-01, NEG-08a, NEG-10a, NEG-13)."
     },
     "title": {
       "type": "string",
@@ -51,6 +51,29 @@
       "type": "integer",
       "minimum": 0,
       "description": "Deterministic evaluation timestamp (Unix epoch seconds)."
+    },
+    "external_freshness": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional trust-plane pre-interaction freshness metadata kept separate from max_status_age_secs.",
+      "properties": {
+        "evaluation_time_unix": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "recorded_at_unix": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observed_through_unix": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_state_age_secs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     },
     "trust_anchors": {
       "type": "object",
@@ -152,6 +175,11 @@
           "type": "boolean",
           "description": "Whether an authoritative refresh succeeds when cached status exceeds max_status_age_secs."
         },
+        "endpoint_reachable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the revocation status endpoint was reachable during evaluation."
+        },
         "revoked_jtis": {
           "type": "array",
           "items": {
@@ -203,6 +231,10 @@
                   "COMMITTED",
                   "ABORTED"
                 ]
+              },
+              "requires_prior_reservation": {
+                "type": "boolean",
+                "default": true
               },
               "acquired_at_unix": {
                 "type": "integer"
@@ -262,6 +294,104 @@
             "object",
             "string",
             "null"
+          ]
+        }
+      }
+    },
+    "retry_trace": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional multi-step trace for retry and replay-cache cases such as NEG-08a.",
+      "properties": {
+        "dpop_proof_p1_jti": {
+          "type": "string"
+        },
+        "dpop_proof_p2_jti": {
+          "type": "string"
+        },
+        "p1_replay_http_status": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 599
+        },
+        "leaf_state_after_step_1": {
+          "type": "string",
+          "enum": [
+            "UNSEEN",
+            "IN_FLIGHT",
+            "COMMITTED",
+            "ABORTED"
+          ]
+        },
+        "retry_before_exp": {
+          "type": "boolean"
+        },
+        "leaf_state_after_step_2": {
+          "type": "string",
+          "enum": [
+            "UNSEEN",
+            "IN_FLIGHT",
+            "COMMITTED",
+            "ABORTED"
+          ]
+        },
+        "max_downstream_dispatches_on_retry": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "resume_policy_denial_mutates_state": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "receipt_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional receipt and digest metadata aligned with nti.wimse.interop/1.",
+      "properties": {
+        "capability_id": {
+          "type": "string"
+        },
+        "payload_hash": {
+          "type": "string"
+        },
+        "body_digest": {
+          "type": "string"
+        },
+        "canonicalization": {
+          "type": "string",
+          "enum": [
+            "rfc8785-jcs-utf16"
+          ]
+        },
+        "recorded_at_unix": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observed_through_unix": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "revoked_at_unix": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "submission_sealed": {
+          "type": "boolean"
+        },
+        "authority_established": {
+          "type": "boolean"
+        },
+        "receipt_verdict": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL",
+            "INCONCLUSIVE"
           ]
         }
       }
@@ -426,7 +556,37 @@
             "string",
             "null"
           ],
+          "enum": [
+            null,
+            "authorized",
+            "reconciled_committed",
+            "scope_escalation",
+            "par_hash_mismatch",
+            "depth_exceeded",
+            "redelegation_forbidden",
+            "aud_mismatch",
+            "cnf_invalid",
+            "dpop_ath_mismatch",
+            "untrusted_issuer",
+            "token_expired",
+            "grant_replayed",
+            "operation_in_flight",
+            "action_in_flight",
+            "pre_dispatch_aborted",
+            "revoked",
+            "revocation_stale",
+            "revocation_unreachable",
+            "unenforceable_constraint",
+            "outcome_unresolved"
+          ],
           "description": "Closed profile reason code (null when decision is ALLOW)."
+        },
+        "secondary_reason_codes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Optional additional findings recorded in stacked negative cases."
         },
         "problem_type": {
           "type": [
@@ -455,13 +615,49 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "receiver_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required_paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "observed_paths": {
               "type": "array",
               "items": {
                 "type": "string"
               }
             },
-            "required_paths": {
+            "denied_at_unix": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "reason_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "observation_deadline_unix": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "arrival_log_digest": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "unsuppliable_fields": {
               "type": "array",
               "items": {
                 "type": "string"
@@ -475,7 +671,26 @@
                 "unverified"
               ]
             }
-          }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "expected_assertion_status": {
+                    "const": "unverified"
+                  }
+                },
+                "required": [
+                  "expected_assertion_status"
+                ]
+              },
+              "then": {
+                "required": [
+                  "unsuppliable_fields"
+                ]
+              }
+            }
+          ]
         }
       }
     }
