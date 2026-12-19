@@ -16,6 +16,11 @@ Pinned revision: tag **`nti-wimse-receipts-v1`**.
 | `receipts/WIMSE-B-zero-arrivals-sealed-submission.json` | Signed receipt, `arrivals: 0`, submission sealed. Verdict `FAIL`. |
 | `keys/WIMSE-EX-01.pub` | ML-DSA-87 public key (2592 bytes, hex). All three receipts are signed by it. |
 | `verify_wimse_receipt.py` | Verifier. `jsonschema` + `dilithium-py` only. |
+| `vectors/canonicalization-vectors.json` | Shared canonicalization vectors: 15 canonical forms, 8 refusals, 11 frozen fields. |
+| `vectors/canonicalize.mjs` | ECMAScript reference implementation of the same canonicalization. |
+| `test_verifier.py` | 27 tests: the three pinned verdicts, dispatch, parse refusals, frozen forms, number drift, commitment, authority separation. |
+| `test_canonicalization.py` | Runs the vectors through the Python verifier and the Node reference and compares case by case. |
+| `../aitb/nti_instrument.py` | The verifier as an AITB instrument, with a run-time negative control. |
 
 The A and B receipts share `receiver_observation.log_id` and `attempt_id`; they
 differ in `submission_sealed` and in how far `observed_through` extends. Same
@@ -36,7 +41,10 @@ PASS: Allow arrival_established=True
   receiver observed 1 arrival(s)
   merkle_root      cebc7f7b646f281470395ddb9389a6f402e47beb8240fee239e1640020acaea4
   recomputed_root  cebc7f7b646f281470395ddb9389a6f402e47beb8240fee239e1640020acaea4
-  checks           {'schema': 'OK', 'signature': 'OK', 'merkle_root': 'OK'}
+  body_digest      sha256:8bf1a69a0c491f8581fa2947a98fa1011f7091263e2b2b91542c523d095a6bb1
+  checks           {'profile': 'OK', 'frozen': 'OK', 'schema': 'OK', 'signature': 'OK', 'merkle_root': 'OK'}
+NOT-AN-AUTHORITY-CLAIM: this verifier reports arrival only. It holds no revocation registry, no
+execution log and no agreed clock, so it cannot establish that the action was permitted.
 ```
 
 The A/B contrast in one command:
@@ -138,20 +146,133 @@ it does not adjudicate the receipt under the wrong rule set.
 
 ## Negative controls
 
-Run against this revision, each must not pass:
+Run against this revision, each must not pass. The first four are automated in
+`test_verifier.py`; the fifth needs a signing key, so it is exercised on the
+derivation function instead.
 
-| Tampering | Result |
-| --- | --- |
-| `arrivals` flipped `0` to `1`, signature untouched | `FAIL`, signature |
-| `receiver_observation` removed | `FAIL`, schema |
-| correct receipt, wrong public key | `FAIL`, signature |
-| valid signature, `merkle_root` replaced | `INCONCLUSIVE`, root mismatch |
+| Tampering | Result | Automated |
+| --- | --- | --- |
+| `arrivals` flipped `0` to `1`, signature untouched | `FAIL`, signature | yes |
+| `receiver_observation` removed | `FAIL`, schema | yes |
+| correct receipt, wrong public key | `FAIL`, signature | yes |
+| duplicate object key in the receipt | refused at parse, exit `3` | yes |
+| valid signature, `merkle_root` replaced | `INCONCLUSIVE`, root mismatch | no — needs the private key |
 
 The last one matters: it is the only way to show the root check is live rather
-than dead code, because the signature normally fails first.
+than dead code, because the signature normally fails first. `test_verifier.py`
+covers it at the derivation level (`test_flipped_arrival_changes_the_root`), and
+the end-to-end version stays a manual control with a key of your own.
+
+## Canonicalization
+
+A signature is over bytes, so two implementations that serialize the same
+document differently produce two signatures that each verify only on their own
+side. The verifier canonicalizes with RFC 8785 plus four restrictions, and each
+restriction is a place where `json.dumps` and `JSON.stringify` disagree:
+
+| Rule | Python default | ECMAScript default | Here |
+| --- | --- | --- | --- |
+| Object key order | Unicode code point | UTF-16 code unit | UTF-16 |
+| `1.0` | `1.0` | `1` | `1` |
+| `1e-7` | `1e-07` | `1e-7` | `1e-7` |
+| Duplicate key | last value wins | last value wins | refused at parse |
+| `9007199254740993` | exact | `9007199254740992` | refused above 2^53−1 |
+| Non-integral number | as given | as given | refused in a signed payload |
+
+`vectors/canonicalization-vectors.json` carries the cases, and
+`test_canonicalization.py` runs them through both implementations and compares
+case by case. A missing Node runtime is reported as a skip, not a pass, because a
+parity check that did not run is not a parity result.
+
+Two consequences worth stating, because they are policy rather than mechanics:
+
+- **A decimal amount is a string.** A binary float has no canonical decimal form
+  across languages, and a monetary amount is not a binary float.
+- **An integer outside ±(2^53−1) is refused at parse time**, not at
+  canonicalization, so the rule holds for a document that is dispatched out of
+  scope and never reaches the canonicalizer.
+
+## Frozen forms
+
+A signer renders a timestamp once and signs those bytes. The profile fixes the
+rendering, because one instant has several spellings and a signature admits one:
+
+- timestamps: UTC, `Z` suffix, seconds or exactly three fractional digits.
+  `2026-12-13T10:00:01+00:00`, `...01.123456Z` and `...01z` are refused.
+- digests: 64 lowercase hex digits, optionally `sha256:`-prefixed. Uppercase,
+  short and whitespace-padded values are refused. Bare hex is permitted because
+  the pinned receipts already carry it, and refusing it would make them
+  unverifiable without a re-sign the repository cannot perform.
+
+The verifier reports `body_digest`, the SHA-256 of the exact bytes it verified,
+so a disputed receipt can be diagnosed without guessing which parser or which
+serialization was involved.
+
+## What the verifier refuses to conclude
+
+The verdict answers one question: was arrival established. It does not answer
+whether the action was permitted, and the output says so twice — in an
+`answers` block with `authority_established: false`, and in a printed
+`NOT-AN-AUTHORITY-CLAIM` line on the verdict path.
+
+The verifier holds no revocation registry, no execution log and no clock the
+signer had to agree with. `revoked_at` is therefore *reported*, never
+adjudicated: when a receipt records a revocation at or before its own
+`recorded_at` while `decision` is `Allow`, the verifier reports
+`decision_was_allow_after_revocation: true` and leaves the finding to a
+component that holds live authority. It does not change the arrival verdict,
+because a revocation question and an arrival question have different answers and
+collapsing them would let one answer stand in for the other.
+
+## Running the tests
+
+```console
+$ python -m pip install jsonschema dilithium-py
+$ python conformance/nti-receipts/verify_wimse_receipt.py --self-test
+$ python conformance/nti-receipts/test_canonicalization.py
+$ python conformance/nti-receipts/test_verifier.py
+```
+
+`--self-test` needs no key and no fixture; it runs the canonicalization vectors
+only.
+
+## Attaching to AITB
+
+`../aitb/nti_instrument.py` is the verifier as an AITB instrument, and
+`../aitb/nti-instrument.json` is the preset that puts it on the bench. The good
+case is `WIMSE-EX-01`; the bad case is that receipt with `arrivals` flipped and
+the signature untouched, generated at run time so no tampered artifact is
+committed.
+
+```console
+$ python conformance/aitb/nti_instrument.py --fixture good   # INSTRUMENT: PASS, exit 0
+$ python conformance/aitb/nti_instrument.py --fixture bad    # INSTRUMENT: RED, exit 1
+```
+
+AITB does not consume a vectors file. It runs two commands and checks that one
+passes and the other turns red, so the attachment is a preset with two `cmd`
+lines rather than a pointer to `vectors/`. The preset's paths assume the two
+repositories are cloned as siblings; editing those two lines is the documented
+attachment step.
 
 ## Scope
 
 The private key is not in this repository. The receipts are fixed artifacts; to
 re-sign you need a key of your own and the recipe above. `revoked_at` is
 carried as `null` in all three receipts: nothing was revoked in these cases.
+
+## Revision 2: `nti.wimse.interop/2`
+
+Revision 1 is frozen as published: same fields, four Merkle slots, pinned roots.
+Revision 2 adds a fifth slot for `signing_key_id` and requires the status
+provenance (`source_id`, `source_version`, `response_digest`, `recorded_at`,
+`revoked_at`) that makes a status answer checkable. Adding a slot changes every
+root, so the two revisions are separate and a verifier must not check a receipt
+under a revision it does not name.
+
+The normative shape is `conformance/schema/nti-receipt-schema-v2.json`. The
+receipts for revision 2 are not committed here: they are generated and pinned in
+`Neutral-Trust-Infrastructure/interop/wimse-v2/`, together with `cases.json`,
+which records the expected `integrity_verdict`, `authority_verdict`,
+`final_verdict` and exit code for each of the six cases. That table is what a
+second implementation should be checked against.
