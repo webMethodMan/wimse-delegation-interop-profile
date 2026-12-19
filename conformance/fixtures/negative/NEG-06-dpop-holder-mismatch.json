@@ -115,7 +115,7 @@
     "decision": "DENY",
     "http_status": 401,
     "outcome_class": "policy",
-    "reason_code": "cnf_mismatch",
+    "reason_code": "cnf_invalid",
     "problem_type": "urn:ietf:params:wimse:error:invalid-dpop-proof",
     "www_authenticate_contains": "invalid_dpop_proof",
     "disclose_revoked_hop": false,

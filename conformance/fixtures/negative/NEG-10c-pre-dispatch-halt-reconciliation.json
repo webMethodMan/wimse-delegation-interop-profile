@@ -124,7 +124,7 @@
     "decision": "DENY",
     "http_status": 403,
     "outcome_class": "policy",
-    "reason_code": "pre_dispatch_aborted_reauth_required",
+    "reason_code": "pre_dispatch_aborted",
     "problem_type": "urn:ietf:params:wimse:error:grant-aborted",
     "www_authenticate_contains": "invalid_token",
     "disclose_revoked_hop": false,

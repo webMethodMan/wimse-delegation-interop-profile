@@ -115,7 +115,7 @@
     "decision": "DENY",
     "http_status": 403,
     "outcome_class": "policy",
-    "reason_code": "redelegation_disallowed",
+    "reason_code": "redelegation_forbidden",
     "problem_type": "urn:ietf:params:wimse:error:redelegation-disallowed",
     "www_authenticate_contains": "invalid_token",
     "disclose_revoked_hop": false,

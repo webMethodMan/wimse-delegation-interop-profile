@@ -125,7 +125,7 @@
     "decision": "DENY",
     "http_status": 403,
     "outcome_class": "policy",
-    "reason_code": "jti_replay",
+    "reason_code": "grant_replay",
     "problem_type": "urn:ietf:params:wimse:error:grant-replayed",
     "www_authenticate_contains": "invalid_token",
     "disclose_revoked_hop": false,

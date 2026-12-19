@@ -115,7 +115,7 @@
     "decision": "DENY",
     "http_status": 401,
     "outcome_class": "policy",
-    "reason_code": "grant_expired",
+    "reason_code": "token_expired",
     "problem_type": "urn:ietf:params:wimse:error:grant-expired",
     "www_authenticate_contains": "invalid_token",
     "disclose_revoked_hop": false,
