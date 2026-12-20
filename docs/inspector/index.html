@@ -3,416 +3,315 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MCP Request &amp; Policy Inspector | webMethodMan Toolbox</title>
+  <title>MCP Request &amp; Policy Inspector</title>
+  <link rel="stylesheet" href="../shared/site.css" />
+  <script src="../shared/chrome.js" defer></script>
   <style>
-    :root {
-      --navy: #000042;
-      --navy-2: #0a1430;
-      --cyan: #00a8cc;
-      --bg: #f4f6f9;
-      --surface: #ffffff;
-      --editor-bg: #081226;
-      --editor-border: #1e2d4d;
-      --text: #0f172a;
-      --muted: #475569;
-      --line: #cbd5e1;
-      --pass: #15803d;
-      --pass-bg: #ecfdf5;
-      --fail: #b91c1c;
-      --fail-bg: #fef2f2;
-      --warn: #b45309;
-      --warn-bg: #fffbeb;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-    }
-    header {
-      background: linear-gradient(135deg, var(--navy), var(--navy-2));
-      color: #fff;
-      padding: 18px 24px;
-      border-bottom: 3px solid var(--cyan);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
-    .brand-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .brand-row h1 {
-      margin: 0;
-      font-size: 1.2rem;
-      letter-spacing: -0.01em;
-    }
-    .pill {
-      font-size: 0.75rem;
-      font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: rgba(0, 168, 204, 0.18);
-      border: 1px solid rgba(0, 168, 204, 0.55);
-      color: #e0f2fe;
-    }
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .btn {
-      border: 1px solid var(--line);
-      background: var(--surface);
-      color: var(--text);
-      border-radius: 6px;
-      padding: 6px 11px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn:hover { border-color: var(--cyan); }
-    .btn-dark {
-      background: var(--navy);
-      color: #fff;
-      border-color: var(--navy);
-    }
-    .btn-ghost {
-      background: rgba(255, 255, 255, 0.08);
-      color: #fff;
-      border-color: rgba(255, 255, 255, 0.25);
-    }
-    main {
-      max-width: 1320px;
-      margin: 20px auto;
-      padding: 0 16px 40px;
+    .inspector-grid {
       display: grid;
       grid-template-columns: 1.05fr 0.95fr;
       gap: 18px;
+      align-items: start;
     }
-    @media (max-width: 1020px) { main { grid-template-columns: 1fr; } }
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--line);
+    @media (max-width: 1020px) { .inspector-grid { grid-template-columns: 1fr; } }
+    .inspector-card {
+      background: #fff;
+      border: 1px solid #cbd5e1;
       border-radius: 10px;
       padding: 16px;
+      margin-bottom: 14px;
     }
-    .panel + .panel { margin-top: 14px; }
-    .panel-title {
-      font-size: 0.82rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-      margin: 0 0 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-    select, input[type="number"] {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 6px;
-      border: 1px solid var(--editor-border);
-      background: var(--editor-bg);
-      color: #e2e8f0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.82rem;
-    }
-    .chips {
+    .inspector-chips {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
       margin-top: 10px;
     }
-    .chip {
-      border: 1px solid var(--line);
+    .inspector-chip {
+      border: 1px solid #cbd5e1;
       background: #f8fafc;
-      color: var(--text);
+      color: #0f172a;
       border-radius: 999px;
       padding: 4px 10px;
       font-size: 0.75rem;
       font-weight: 600;
       cursor: pointer;
     }
-    .chip.active {
-      background: var(--navy);
+    .inspector-chip.is-active {
+      background: #0b192c;
       color: #fff;
-      border-color: var(--navy);
+      border-color: #0b192c;
     }
-    .editor-card {
-      background: var(--editor-bg);
-      border: 1px solid var(--editor-border);
-      border-radius: 10px;
-      padding: 12px;
-      margin-top: 14px;
-    }
-    .editor-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-      color: #e2e8f0;
-      font-size: 0.82rem;
-      font-weight: 600;
-    }
-    .editor-head span small {
-      display: block;
-      color: #94a3b8;
-      font-weight: 400;
-      font-size: 0.73rem;
-    }
-    textarea.dark-code {
-      width: 100%;
-      min-height: 170px;
-      background: #050c1a;
-      color: #e2e8f0;
-      border: 1px solid #1e2d4d;
-      border-radius: 6px;
-      padding: 10px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.79rem;
-      line-height: 1.45;
-      resize: vertical;
-    }
-    textarea.dark-code.compact { min-height: 74px; }
-    .controls-grid {
+    .inspector-controls {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
       margin-top: 12px;
     }
-    @media (max-width: 640px) { .controls-grid { grid-template-columns: 1fr; } }
-    .verdict-box {
+    @media (max-width: 640px) { .inspector-controls { grid-template-columns: 1fr; } }
+    .dark-box {
+      background: #081226;
+      border: 1px solid #1e2d4d;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+      color: #e2e8f0;
+    }
+    .dark-box-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+    .dark-box-head small {
+      display: block;
+      color: #94a3b8;
+      font-weight: 400;
+      font-size: 0.74rem;
+    }
+    textarea.inspector-code,
+    select.inspector-input,
+    input.inspector-input {
+      width: 100%;
+      background: #050c1a;
+      color: #e2e8f0;
+      border: 1px solid #1e2d4d;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+    }
+    textarea.inspector-code { min-height: 165px; line-height: 1.45; resize: vertical; }
+    textarea.inspector-code.compact { min-height: 76px; }
+    .verdict-panel {
       border-radius: 10px;
       padding: 14px 16px;
-      border: 1.5px solid var(--line);
-      background: var(--pass-bg);
-      border-color: #86efac;
+      border: 1.5px solid #86efac;
+      background: #ecfdf5;
+      margin-bottom: 14px;
     }
-    .verdict-box.deny {
-      background: var(--fail-bg);
-      border-color: #fca5a5;
-    }
-    .verdict-box.warn {
-      background: var(--warn-bg);
-      border-color: #fcd34d;
-    }
-    .verdict-top {
+    .verdict-panel.is-deny { background: #fef2f2; border-color: #fca5a5; }
+    .verdict-panel.is-warn { background: #fffbeb; border-color: #fcd34d; }
+    .verdict-title { font-size: 1.3rem; font-weight: 800; margin: 4px 0; }
+    .checklist-row {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
-      gap: 8px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-    }
-    .verdict-main {
-      font-size: 1.35rem;
-      font-weight: 800;
-      margin: 4px 0;
-    }
-    .checklist {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .check-item {
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 9px 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
       gap: 10px;
+      padding: 9px 0;
+      border-top: 1px solid #e2e8f0;
+      font-size: 0.84rem;
+    }
+    .checklist-row:first-child { border-top: 0; padding-top: 0; }
+    .inspector-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .inspector-btn {
+      border: 1px solid #cbd5e1;
       background: #fff;
+      color: #0f172a;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
     }
-    .check-item strong { display: block; font-size: 0.85rem; }
-    .check-item small { color: var(--muted); font-size: 0.76rem; }
-    .status-pill {
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-    .status-PASS { background: var(--pass-bg); color: var(--pass); }
-    .status-DENY { background: var(--fail-bg); color: var(--fail); }
-    .status-WARN { background: var(--warn-bg); color: var(--warn); }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(2, 6, 23, 0.72);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 50;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      background: #fff;
-      color: var(--text);
-      border-radius: 10px;
-      max-width: 620px;
-      width: 100%;
-      max-height: 85vh;
-      overflow: auto;
-      padding: 20px;
-      border-top: 4px solid var(--cyan);
-    }
-    .modal h2 { margin: 0 0 8px; font-size: 1.1rem; }
-    .modal h3 { margin: 14px 0 6px; font-size: 0.9rem; }
-    .modal p, .modal li { font-size: 0.85rem; color: var(--muted); line-height: 1.45; }
-    .toast {
-      position: fixed;
-      bottom: 18px;
-      right: 18px;
-      background: var(--navy);
-      color: #fff;
-      border: 1px solid var(--cyan);
-      border-radius: 8px;
-      padding: 9px 14px;
-      font-size: 0.82rem;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-      z-index: 60;
-    }
-    .toast.show { opacity: 1; }
   </style>
 </head>
-<body>
-  <header>
-    <div class="brand-row">
-      <h1>MCP Request &amp; Policy Inspector</h1>
-      <span class="pill">V2</span>
-      <span class="pill">webMethodMan Toolbox</span>
-      <span class="pill">Offline / Local Only</span>
+<body data-page="inspector">
+  <main class="container">
+    <div class="inspector-grid">
+      <div>
+        <div class="inspector-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong>Preset Scenario</strong>
+            <button id="openInspectorHelp" class="inspector-btn" type="button">Help</button>
+          </div>
+          <select id="presetSelect" class="inspector-input" style="margin-top:8px;">
+            <option value="POS-01">POS-01: Valid Delegated Tool Call (ALLOW)</option>
+            <option value="NEG-01">NEG-01: Scope Escalation (DENY)</option>
+            <option value="NEG-03">NEG-03: Expired Delegation Chain (DENY)</option>
+            <option value="NEG-07">NEG-07: Single-Use jti Replay (DENY)</option>
+            <option value="NEG-08a">NEG-08a: 503-then-P2 Retry Digest Mismatch (DENY)</option>
+            <option value="NEG-12">NEG-12: revocation_unreachable Fail-Closed (DENY)</option>
+            <option value="WARN-431">WARN: Header Budget / Zero-Arrival Notice</option>
+          </select>
+          <div id="presetChips" class="inspector-chips"></div>
+
+          <div class="inspector-controls">
+            <div>
+              <label for="gatewayLimit" style="display:block;font-size:0.75rem;color:#475569;margin-bottom:4px;">Gateway Limit (B)</label>
+              <input id="gatewayLimit" class="inspector-input" type="number" value="8192" min="256" step="64" />
+            </div>
+            <div>
+              <label for="redactMode" style="display:block;font-size:0.75rem;color:#475569;margin-bottom:4px;">Token Redaction</label>
+              <select id="redactMode" class="inspector-input">
+                <option value="on" selected>Enabled</option>
+                <option value="off">Disabled</option>
+              </select>
+            </div>
+            <div style="display:flex;align-items:flex-end;">
+              <button id="runBtn" class="inspector-btn" style="width:100%;background:#0b192c;color:#fff;border-color:#0b192c;" type="button">Re-Evaluate</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="dark-box">
+          <div class="dark-box-head">
+            <span>MCP JSON-RPC 2.0 Request <small>Tool invocation payload (tools/call)</small></span>
+            <button id="fmtRpc" class="inspector-btn" type="button">Format JSON</button>
+          </div>
+          <textarea id="rpcEditor" class="inspector-code"></textarea>
+        </div>
+
+        <div class="dark-box">
+          <div class="dark-box-head">
+            <span>WIMSE Delegation, Retry &amp; Gate Context <small>Chain, jti lifecycle, revocation_status, retry_trace, header_bytes</small></span>
+            <button id="fmtCtx" class="inspector-btn" type="button">Format JSON</button>
+          </div>
+          <textarea id="ctxEditor" class="inspector-code"></textarea>
+        </div>
+
+        <div class="dark-box">
+          <div class="dark-box-head">
+            <span>Optional DPoP / JWT Proof <small>Unverified base64url structure decode only (no network calls)</small></span>
+            <button id="clearProof" class="inspector-btn" type="button">Clear</button>
+          </div>
+          <textarea id="proofEditor" class="inspector-code compact" placeholder="Paste header.payload.signature (optional)"></textarea>
+        </div>
+      </div>
+
+      <div>
+        <div id="verdictPanel" class="verdict-panel">
+          <div style="display:flex;justify-content:space-between;font-size:0.74rem;font-weight:700;color:#475569;">
+            <span>DETERMINISTIC GATE VERDICT</span>
+            <span id="reasonCode">REASON: NONE</span>
+          </div>
+          <div id="verdictTitle" class="verdict-title">ALLOW — 200 OK</div>
+          <div id="verdictSummary" style="font-size:0.86rem;"></div>
+        </div>
+
+        <div class="inspector-card">
+          <div style="display:flex;justify-content:space-between;margin-bottom:10px;font-size:0.82rem;font-weight:700;color:#334155;">
+            <span>POLICY EVALUATION CHECKLIST</span>
+            <span id="checklistScore">0 / 0 PASS</span>
+          </div>
+          <div id="checklist"></div>
+        </div>
+
+        <div class="dark-box">
+          <div class="dark-box-head">
+            <span>Structured Gate Decision Record <small>Correlated audit output, diff &amp; unverified proof summary</small></span>
+          </div>
+          <div class="inspector-toolbar">
+            <button id="setBaselineBtn" class="inspector-btn" type="button">Set Baseline</button>
+            <button id="copyReportBtn" class="inspector-btn" type="button">Copy Redacted Report</button>
+            <button id="copyLinkBtn" class="inspector-btn" type="button">Copy Permalink</button>
+          </div>
+          <textarea id="outputEditor" class="inspector-code" style="min-height:280px;" readonly></textarea>
+        </div>
+      </div>
     </div>
-    <div class="header-actions">
-      <button id="helpBtn" class="btn btn-ghost" type="button">Help</button>
-    </div>
-  </header>
-
-  <main>
-    <section>
-      <div class="panel">
-        <div class="panel-title">
-          <span>Preset Scenario</span>
-          <small>Auto-populates &amp; inspects immediately</small>
-        </div>
-        <select id="presetSelect" aria-label="Preset scenario">
-          <option value="POS-01">POS-01: Valid Delegated Tool Call (ALLOW)</option>
-          <option value="NEG-01">NEG-01: Scope Escalation (DENY)</option>
-          <option value="NEG-03">NEG-03: Expired Delegation Chain (DENY)</option>
-          <option value="NEG-07">NEG-07: Single-Use jti Replay (DENY)</option>
-          <option value="NEG-08a">NEG-08a: 503-then-P2 Retry Digest Mismatch (DENY)</option>
-          <option value="NEG-12">NEG-12: revocation_unreachable Fail-Closed (DENY)</option>
-          <option value="WARN-431">WARN: Header Budget / Zero-Arrival Notice</option>
-        </select>
-        <div class="chips" id="presetChips"></div>
-
-        <div class="controls-grid">
-          <div>
-            <div class="editor-head"><span>Gateway Limit (bytes)</span></div>
-            <input id="gatewayLimit" type="number" value="8192" min="256" step="64" />
-          </div>
-          <div>
-            <div class="editor-head"><span>Redact Tokens</span></div>
-            <select id="redactMode">
-              <option value="on" selected>Enabled (Recommended)</option>
-              <option value="off">Disabled (Raw Export)</option>
-            </select>
-          </div>
-          <div>
-            <div class="editor-head"><span>Run Controls</span></div>
-            <button id="runBtn" class="btn btn-dark" style="width:100%;" type="button">Re-Evaluate</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="editor-card">
-        <div class="editor-head">
-          <span>MCP JSON-RPC 2.0 Request <small>Tool invocation payload (tools/call)</small></span>
-          <button id="fmtRpc" class="btn" type="button">Format JSON</button>
-        </div>
-        <textarea id="rpcEditor" class="dark-code"></textarea>
-      </div>
-
-      <div class="editor-card">
-        <div class="editor-head">
-          <span>WIMSE Delegation, Retry &amp; Gate Context <small>Chain, jti lifecycle, revocation_status, retry_trace, header_bytes</small></span>
-          <button id="fmtCtx" class="btn" type="button">Format JSON</button>
-        </div>
-        <textarea id="ctxEditor" class="dark-code"></textarea>
-      </div>
-
-      <div class="editor-card">
-        <div class="editor-head">
-          <span>Optional DPoP / JWT Proof <small>Unverified base64url structure decode only (no network calls)</small></span>
-          <button id="clearProof" class="btn" type="button">Clear</button>
-        </div>
-        <textarea id="proofEditor" class="dark-code compact" placeholder="Paste header.payload.signature (optional)"></textarea>
-      </div>
-    </section>
-
-    <section>
-      <div id="verdictBox" class="verdict-box">
-        <div class="verdict-top">
-          <span>DETERMINISTIC GATE VERDICT</span>
-          <span id="reasonCode">REASON: NONE</span>
-        </div>
-        <div id="verdictTitle" class="verdict-main">ALLOW — 200 OK</div>
-        <div id="verdictSummary" style="font-size:0.86rem;">All deterministic checks passed.</div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-title">
-          <span>Policy Evaluation Checklist</span>
-          <span id="checklistScore">0 / 0 PASS</span>
-        </div>
-        <div id="checklist" class="checklist"></div>
-      </div>
-
-      <div class="editor-card">
-        <div class="editor-head">
-          <span>Structured Gate Decision Record <small>Correlated audit output, diff &amp; unverified proof summary</small></span>
-        </div>
-        <div class="toolbar">
-          <button id="setBaselineBtn" class="btn" type="button">Set Baseline</button>
-          <button id="copyReportBtn" class="btn" type="button">Copy Redacted Report</button>
-          <button id="copyLinkBtn" class="btn" type="button">Copy Permalink</button>
-        </div>
-        <textarea id="outputEditor" class="dark-code" style="min-height: 290px;" readonly></textarea>
-      </div>
-    </section>
   </main>
 
-  <div id="helpModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
-    <div class="modal">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h2 id="helpTitle">How to Use the MCP Request &amp; Policy Inspector</h2>
-        <button id="closeHelpBtn" class="btn" type="button">Close</button>
-      </div>
-      <p>Runs 100% locally in your browser with zero server round-trips to model fail-closed WIMSE delegation and MCP policy checks.</p>
-      <h3>Quick Workflow</h3>
-      <ol>
-        <li>Pick a preset chip (<code>POS-01</code>, <code>NEG-08a</code>, <code>NEG-12</code>) or paste your own JSON-RPC and delegation context.</li>
-        <li>Adjust the gateway byte ceiling to check HTTP 431 pressure alongside policy verdicts.</li>
-        <li>Use <strong>Set Baseline</strong> before editing claims to see diffs, then <strong>Copy Redacted Report</strong> for GitHub issues or mailing-list notes.</li>
-      </ol>
-      <h3>Tool
+  <script>
+    const PRESETS = {
+      "POS-01": { label: "POS-01 ALLOW", rpc: { jsonrpc: "2.0", id: "req-pos-01", method: "tools/call", params: { name: "ledger.read_balance", arguments: { account_id: "acct-88412" } } }, ctx: { max_depth: 3, allow_redelegation: true, scope_requested: "ledger.read", scope_granted: "ledger.read", ttl_remaining_sec: 180, jti_state: "CLEAR", revocation_status: "OK", policy_allowlist: ["ledger.read_balance", "ledger.list_entries"], header_bytes: 1840, retry_trace: { status_sequence: [200], digest_match: true }, receiver_observation: { arrival_count: 1 }, delegation_chain: [{ hop: 0, sub: "spiffe://ezell.ai/principal/theo", hash: "h0" }, { hop: 1, sub: "spiffe://ezell.ai/agent/mcp-gateway", parent_hash: "h0", hash: "h1" }] } },
+      "NEG-01": { label: "NEG-01 Scope", rpc: { jsonrpc: "2.0", id: "req-neg-01", method: "tools/call", params: { name: "ledger.wire_transfer", arguments: { amount: 50000 } } }, ctx: { max_depth: 2, allow_redelegation: false, scope_requested: "ledger.write", scope_granted: "ledger.read", ttl_remaining_sec: 120, jti_state: "CLEAR", revocation_status: "OK", policy_allowlist: ["ledger.read_balance"], header_bytes: 1920, retry_trace: { status_sequence: [403], digest_match: true }, receiver_observation: { arrival_count: 1 }, delegation_chain: [{ hop: 0, sub: "spiffe://ezell.ai/agent/reader", hash: "h0" }] } },
+      "NEG-03": { label: "NEG-03 Expired", rpc: { jsonrpc: "2.0", id: "req-neg-03", method: "tools/call", params: { name: "ledger.read_balance" } }, ctx: { max_depth: 2, allow_redelegation: true, scope_requested: "ledger.read", scope_granted: "ledger.read", ttl_remaining_sec: -15, jti_state: "CLEAR", revocation_status: "OK", policy_allowlist: ["ledger.read_balance"], header_bytes: 1760, retry_trace: { status_sequence: [401], digest_match: true }, receiver_observation: { arrival_count: 1 }, delegation_chain: [{ hop: 0, sub: "spiffe://ezell.ai/agent/reader", hash: "h0" }] } },
+      "NEG-07": { label: "NEG-07 Replay", rpc: { jsonrpc: "2.0", id: "req-neg-07", method: "tools/call", params: { name: "ledger.read_balance" } }, ctx: { max_depth: 2, allow_redelegation: true, scope_requested: "ledger.read", scope_granted: "ledger.read", ttl_remaining_sec: 140, jti_state: "CONFIRMED", revocation_status: "OK", policy_allowlist: ["ledger.read_balance"], header_bytes: 1800, retry_trace: { status_sequence: [409], digest_match: true }, receiver_observation: { arrival_count: 1 }, delegation_chain: [{ hop: 0, sub: "spiffe://ezell.ai/agent/reader", hash: "h0" }] } },
+      "NEG-08a": { label: "NEG-08a Retry", rpc: { jsonrpc: "2.0", id: "req-neg-08a", method: "tools/call", params: { name: "ledger.read_balance" } }, ctx: { max_depth: 3, allow_redelegation: true, scope_requested: "ledger.read", scope_granted: "ledger.read", ttl_remaining_sec: 90, jti_state: "OPERATION_IN_FLIGHT", revocation_status: "OK", policy_allowlist: ["ledger.read_balance"], header_bytes: 2300, retry_trace: { status_sequence: [503, "P2"], digest_match: false }, receiver_observation: { arrival_count: 1 }, delegation_chain: [{ hop: 0, sub: "spiffe://ezell.ai/principal/theo", hash: "h0" }, { hop: 1, sub: "spiffe://ezell.ai/agent/mcp-gateway", parent_hash: "h0", hash: "h1" }] } },
+      "NEG-12": { label: "NEG-12 503", rpc: { jsonrpc: "2.0", id: "req-neg-12", method: "tools/call", params: { name: "ledger.read_balance" } }, ctx: { max_depth: 2, allow_redelegation: true, scope_requested: "ledger.read", scope_granted: "ledger.read", ttl_remaining_sec: 120, jti_state: "CLEAR", revocation_status: "revocation_unreachable", policy_allowlist: ["ledger.read_balance"], header_bytes: 1850, retry_trace: { status_sequence: [503], digest_match: true }, receiver_observation: { arrival_count: 0, zero_arrival_reason: "revocation_endpoint_timeout" }, delegation_chain: [{ hop: 0, sub: "spiffe://ezell.ai/agent/reader", hash: "h0" }] } },
+      "WARN-431": { label: "WARN Header", rpc: { jsonrpc: "2.0", id: "req-warn-431", method: "tools/call", params: { name: "ledger.read_balance" } }, ctx: { max_depth: 3, allow_redelegation: true, scope_requested: "ledger.read", scope_granted: "ledger.read", ttl_remaining_sec: 150, jti_state: "CLEAR", revocation_status: "OK", policy_allowlist: ["ledger.read_balance"], header_bytes: 9400, retry_trace: { status_sequence: [200], digest_match: true }, receiver_observation: { arrival_count: 0, zero_arrival_reason: "" }, delegation_chain: [{ hop: 0, sub: "spiffe://ezell.ai/agent/reader", hash: "h0" }] } }
+    };
+    let baseline = null, lastReportMd = "";
+    const decodeProof = (raw) => {
+      const t = (raw || "").trim();
+      if (!t) return null;
+      const parts = t.split(".");
+      if (parts.length < 2) return { unverified_structure_only: true, error: "Expected JWT/DPoP segments" };
+      try {
+        const b64 = (s) => JSON.parse(atob(s.replace(/-/g, "+").replace(/_/g, "/")));
+        return { unverified_structure_only: true, header: b64(parts[0]), payload: b64(parts[1]) };
+      } catch { return { unverified_structure_only: true, error: "Base64url decode failed" }; }
+    };
+    const redact = (obj) => {
+      const c = JSON.parse(JSON.stringify(obj));
+      const w = (n) => { if (!n || typeof n !== "object") return; for (const k of Object.keys(n)) { if (/token|secret|jti|key|sig|bearer/i.test(k)) n[k] = "[REDACTED]"; else w(n[k]); } };
+      w(c); return c;
+    };
+    function evaluate() {
+      const limit = Math.max(256, Number(document.getElementById("gatewayLimit").value || 8192));
+      const shouldRedact = document.getElementById("redactMode").value === "on";
+      let rpc = {}, ctx = {}, ok = true; const checks = [];
+      try { rpc = JSON.parse(document.getElementById("rpcEditor").value); } catch { ok = false; checks.push({ name: "JSON-RPC 2.0 Envelope", detail: "Invalid JSON", status: "DENY", code: "NEG-01" }); }
+      try { ctx = JSON.parse(document.getElementById("ctxEditor").value); } catch { ok = false; checks.push({ name: "Delegation Context", detail: "Invalid JSON", status: "DENY", code: "NEG-02" }); }
+      if (ok) {
+        checks.push(rpc.jsonrpc === "2.0" && rpc.method === "tools/call" ? { name: "JSON-RPC 2.0 Envelope", detail: "Valid tools/call envelope", status: "PASS" } : { name: "JSON-RPC 2.0 Envelope", detail: "Expected jsonrpc 2.0 & tools/call", status: "DENY", code: "NEG-01" });
+        const chain = Array.isArray(ctx.delegation_chain) ? ctx.delegation_chain : [];
+        let cOk = chain.length > 0 && chain.length <= Number(ctx.max_depth || 4);
+        for (let i = 1; i < chain.length; i++) if (chain[i].parent_hash !== chain[i - 1].hash) cOk = false;
+        checks.push({ name: "Delegation Chain Integrity", detail: cOk ? `Depth ${chain.length} linked hops` : "Chain/depth/hash mismatch", status: cOk ? "PASS" : "DENY", code: "NEG-02" });
+        const sOk = !ctx.scope_requested || ctx.scope_requested === ctx.scope_granted;
+        checks.push({ name: "Monotonic Attenuation", detail: sOk ? "Scope within bounds" : `${ctx.scope_requested} > ${ctx.scope_granted}`, status: sOk ? "PASS" : "DENY", code: "NEG-01" });
+        const tOk = Number(ctx.ttl_remaining_sec ?? 1) > 0;
+        checks.push({ name: "Grant TTL & Freshness", detail: tOk ? `TTL ${ctx.ttl_remaining_sec}s` : `Expired (${ctx.ttl_remaining_sec}s)`, status: tOk ? "PASS" : "DENY", code: "NEG-03" });
+        const jti = String(ctx.jti_state || "CLEAR").toUpperCase();
+        checks.push({ name: "Single-Use jti Lifecycle", detail: `State: ${jti}`, status: jti === "CONFIRMED" ? "DENY" : "PASS", code: "NEG-07" });
+        const rev = String(ctx.revocation_status || "OK");
+        checks.push({ name: "Revocation Freshness", detail: rev === "OK" ? "Fresh" : `Fail-closed (${rev})`, status: rev === "OK" ? "PASS" : "DENY", code: "NEG-12" });
+        const seq = Array.isArray(ctx.retry_trace?.status_sequence) ? ctx.retry_trace.status_sequence : [];
+        const rBad = seq.includes(503) && seq.includes("P2") && ctx.retry_trace?.digest_match === false;
+        checks.push({ name: "503-then-P2 Retry Trace", detail: rBad ? "Digest mismatch on P2 retry" : "No conflicting mismatch", status: rBad ? "DENY" : "PASS", code: "NEG-08a" });
+        const tool = rpc.params?.name; const allow = Array.isArray(ctx.policy_allowlist) ? ctx.policy_allowlist : [];
+        checks.push({ name: "Tool Allowlist", detail: !tool || allow.includes(tool) ? `${tool || "n/a"} permitted` : `${tool} not allowlisted`, status: !tool || allow.includes(tool) ? "PASS" : "DENY", code: "NEG-01" });
+        const bytes = Number(ctx.header_bytes || 0);
+        checks.push({ name: "HTTP 431 Header Budget", detail: `${bytes}B / ${limit}B`, status: bytes > limit ? "WARN" : "PASS", code: "HTTP-431" });
+        const obs = ctx.receiver_observation || {};
+        checks.push({ name: "Receiver Observation", detail: obs.arrival_count === 0 && !obs.zero_arrival_reason ? "Missing zero_arrival_reason" : "Consistent", status: obs.arrival_count === 0 && !obs.zero_arrival_reason ? "WARN" : "PASS", code: "OBS-ZERO" });
+      }
+      const proof = decodeProof(document.getElementById("proofEditor").value);
+      if (proof?.error) checks.push({ name: "DPoP / JWT Structure", detail: proof.error, status: "WARN", code: "DPOP-STRUCT" });
+      const deny = checks.find((c) => c.status === "DENY"), warn = checks.find((c) => c.status === "WARN");
+      const verdict = deny ? "DENY" : warn ? "WARN" : "ALLOW", code = deny?.code || warn?.code || "NONE";
+      const panel = document.getElementById("verdictPanel");
+      panel.className = `verdict-panel ${verdict === "DENY" ? "is-deny" : verdict === "WARN" ? "is-warn" : ""}`;
+      document.getElementById("reasonCode").textContent = `REASON: ${code}`;
+      document.getElementById("verdictTitle").textContent = verdict === "ALLOW" ? "ALLOW — 200 OK" : verdict === "WARN" ? "WARN — REVIEW BUDGET / TRACE" : `DENY — ${code}`;
+      document.getElementById("verdictSummary").textContent = (deny || warn)?.detail || "All deterministic checks passed.";
+      const pass = checks.filter((c) => c.status === "PASS").length;
+      document.getElementById("checklistScore").textContent = `${pass} / ${checks.length} PASS`;
+      document.getElementById("checklist").innerHTML = checks.map((c) => `<div class="checklist-row"><div><strong>${c.name}</strong><br><small style="color:#64748b;">${c.detail}</small></div><strong>${c.status}</strong></div>`).join("");
+      const active = checks.filter((c) => c.status !== "PASS").map((c) => c.code || c.name);
+      const diff = baseline ? { baseline: baseline.verdict, current: verdict, added: active.filter((x) => !baseline.codes.includes(x)), resolved: baseline.codes.filter((x) => !active.includes(x)) } : "No baseline set";
+      const rec = { decision: verdict, reason_code: code, jti_state: ctx.jti_state || "UNKNOWN", revocation_status: ctx.revocation_status || "UNKNOWN", header_budget: { bytes: Number(ctx.header_bytes || 0), limit_bytes: limit }, diff, decoded_proof_unverified: proof };
+      document.getElementById("outputEditor").value = JSON.stringify(rec, null, 2);
+      lastReportMd = ["### MCP Inspector Report", `- Verdict: **${verdict}** (\`${code}\`)`, `- Header budget: ${Number(ctx.header_bytes || 0)} / ${limit} bytes`, "```json", JSON.stringify({ rec, rpc: shouldRedact ? redact(rpc) : rpc, ctx: shouldRedact ? redact(ctx) : ctx }, null, 2), "```"].join("\n");
+      window.__lastEval = { verdict, codes: active };
+    }
+    const chips = document.getElementById("presetChips");
+    Object.entries(PRESETS).forEach(([k, v]) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "inspector-chip"; b.dataset.k = k; b.textContent = v.label;
+      b.onclick = () => loadPreset(k); chips.appendChild(b);
+    });
+    function loadPreset(k) {
+      const p = PRESETS[k] || PRESETS["POS-01"];
+      document.getElementById("presetSelect").value = k;
+      document.getElementById("rpcEditor").value = JSON.stringify(p.rpc, null, 2);
+      document.getElementById("ctxEditor").value = JSON.stringify(p.ctx, null, 2);
+      document.querySelectorAll(".inspector-chip").forEach((c) => c.classList.toggle("is-active", c.dataset.k === k));
+      evaluate();
+    }
+    document.getElementById("presetSelect").onchange = (e) => loadPreset(e.target.value);
+    ["runBtn", "gatewayLimit", "redactMode", "proofEditor"].forEach((id) => document.getElementById(id).addEventListener(id === "runBtn" ? "click" : "input", evaluate));
+    document.getElementById("fmtRpc").onclick = () => { try { rpcEditor.value = JSON.stringify(JSON.parse(rpcEditor.value), null, 2); evaluate(); } catch {} };
+    document.getElementById("fmtCtx").onclick = () => { try { ctxEditor.value = JSON.stringify(JSON.parse(ctxEditor.value), null, 2); evaluate(); } catch {} };
+    document.getElementById("clearProof").onclick = () => { proofEditor.value = ""; evaluate(); };
+    document.getElementById("setBaselineBtn").onclick = () => { if (window.__lastEval) { baseline = { ...window.__lastEval }; evaluate(); } };
+    document.getElementById("copyReportBtn").onclick = () => navigator.clipboard?.writeText(lastReportMd);
+    document.getElementById("copyLinkBtn").onclick = () => navigator.clipboard?.writeText(`${location.origin}${location.pathname}#state=${btoa(unescape(encodeURIComponent(JSON.stringify({ preset: presetSelect.value, limit: gatewayLimit.value, rpc: rpcEditor.value, ctx: ctxEditor.value }))))}`);
+    document.getElementById("openInspectorHelp").onclick = () => alert("Offline checks only. JWT/DPoP decoding is structural (unverified). Use Set Baseline before editing claims, then Copy Redacted Report.");
+    loadPreset("POS-01");
+  </script>
+</body>
+</html>
