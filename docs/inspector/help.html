@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Help: MCP Request &amp; Policy Inspector</title>
+</head>
+<body>
+  <main class="help-content">
+    <h2>MCP Request &amp; Policy Inspector</h2>
+    <p>Evaluate JSON-RPC <code>tools/call</code> payloads and WIMSE delegation context locally in your browser with fail-closed checks.</p>
+    <h3>How to Use</h3>
+    <ol>
+      <li>Select a preset chip (such as <code>POS-01</code>, <code>NEG-08a</code>, or <code>NEG-12</code>) or edit the dark JSON inputs directly.</li>
+      <li>Set your gateway byte limit and token redaction preference, then click <strong>Set Baseline</strong> before testing mutations.</li>
+      <li>Use <strong>Copy Redacted Report</strong> or <strong>Copy Permalink</strong> to share reproducible findings.</li>
+    </ol>
+    <h3>Scope Note</h3>
+    <p>JWT and DPoP decoding is structural only (unverified base64url inspection) and makes no network calls.</p>
+  </main>
+</body>
+</html>
