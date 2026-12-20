@@ -5,265 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WIMSE Header Size &amp; Wire-Overhead Calculator | Ezell Applied Intelligence</title>
   <link rel="stylesheet" href="../shared/site.css">
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: #f8fafc;
-      color: #0f172a;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-    main {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 24px;
-    }
-    .mode-tabs {
-      display: inline-flex;
-      background: #e2e8f0;
-      padding: 4px;
-      border-radius: 8px;
-      margin-bottom: 20px;
-      gap: 4px;
-    }
-    .mode-tab {
-      border: none;
-      background: transparent;
-      color: #334155;
-      padding: 8px 16px;
-      border-radius: 6px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .mode-tab.active {
-      background: #0b192c;
-      color: #f8fafc;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
-      align-items: start;
-    }
-    .card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 20px;
-      margin-bottom: 20px;
-    }
-    .card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-    }
-    .card-header h2 {
-      margin: 0;
-      font-size: 1rem;
-      font-weight: 700;
-      color: #0f172a;
-    }
-    .pill {
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: #475569;
-      background: #f1f5f9;
-      padding: 3px 8px;
-      border-radius: 999px;
-    }
-    .field {
-      margin-bottom: 16px;
-    }
-    .field label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: #1e293b;
-      margin-bottom: 6px;
-    }
-    .field .hint {
-      font-size: 0.76rem;
-      color: #64748b;
-      margin-top: 4px;
-    }
-    input[type="text"],
-    select,
-    textarea {
-      width: 100%;
-      padding: 9px 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      font-size: 0.88rem;
-      font-family: inherit;
-      background: #ffffff;
-    }
-    textarea {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.82rem;
-      min-height: 220px;
-      resize: vertical;
-    }
-    .range-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .range-row input[type="range"] {
-      flex: 1;
-      accent-color: #0b192c;
-    }
-    .range-val {
-      min-width: 52px;
-      text-align: center;
-      padding: 5px 8px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.85rem;
-      font-weight: 600;
-      background: #f8fafc;
-    }
-    .checkbox-box {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      padding: 10px 12px;
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      margin-bottom: 10px;
-      background: #f8fafc;
-      cursor: pointer;
-    }
-    .checkbox-box input {
-      margin-top: 3px;
-      accent-color: #0b192c;
-    }
-    .checkbox-box strong {
-      display: block;
-      font-size: 0.84rem;
-      color: #0f172a;
-    }
-    .checkbox-box span {
-      display: block;
-      font-size: 0.76rem;
-      color: #64748b;
-    }
-    .kpis {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-    .kpi {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      padding: 12px;
-    }
-    .kpi-label {
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      color: #64748b;
-      margin-bottom: 4px;
-    }
-    .kpi-value {
-      font-size: 1.3rem;
-      font-weight: 700;
-      color: #0f172a;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-    .kpi-sub {
-      font-size: 0.74rem;
-      color: #64748b;
-      margin-top: 2px;
-    }
-    .limit-row {
-      margin-bottom: 14px;
-    }
-    .limit-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.82rem;
-      margin-bottom: 5px;
-      gap: 8px;
-    }
-    .limit-name {
-      font-weight: 600;
-      color: #1e293b;
-    }
-    .limit-stats {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.78rem;
-      color: #475569;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .status-badge {
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 0.7rem;
-      font-weight: 700;
-    }
-    .status-pass { background: #ecfdf5; color: #047857; }
-    .status-warn { background: #fffbeb; color: #b45309; }
-    .status-fail { background: #fef2f2; color: #b91c1c; }
-    .bar-track {
-      height: 8px;
-      background: #e2e8f0;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      transition: width 0.2s ease;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.82rem;
-    }
-    th, td {
-      padding: 8px 6px;
-      border-bottom: 1px solid #e2e8f0;
-      text-align: right;
-    }
-    th:first-child, td:first-child {
-      text-align: left;
-    }
-    th {
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      color: #64748b;
-    }
-    td {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-    tr.total-row td {
-      font-weight: 700;
-      border-bottom: none;
-      background: #f8fafc;
-    }
-    .hidden { display: none; }
-    @media (max-width: 860px) {
-      .grid { grid-template-columns: 1fr; }
-      .kpis { grid-template-columns: 1fr; }
-    }
-  </style>
 </head>
 <body data-page="calculator" data-title="WIMSE Header Size &amp; Wire-Overhead Calculator">
   <header id="site-header"></header>
 
-  <main>
+  <main class="container">
     <div class="mode-tabs" role="tablist">
-      <button class="mode-tab active" data-mode="estimator">Estimator Mode</button>
-      <button class="mode-tab" data-mode="paste">Exact Paste Mode</button>
+      <button class="mode-tab active" data-mode="estimator" type="button">Estimator Mode</button>
+      <button class="mode-tab" data-mode="paste" type="button">Exact Paste Mode</button>
     </div>
 
     <div class="grid">
@@ -283,7 +32,7 @@
           <div class="field">
             <label for="hopCount">
               <span>Delegation Hop Count</span>
-              <span style="font-weight:400;color:#64748b;">DT_0 … DT_n</span>
+              <span>DT_0 ... DT_n</span>
             </label>
             <div class="range-row">
               <input id="hopCount" type="range" min="1" max="10" value="3">
@@ -307,7 +56,7 @@
           <div class="field">
             <label for="claimsSize">
               <span>Per-Hop Claims Payload Size (bytes)</span>
-              <span style="font-weight:400;color:#64748b;">Base64url payload</span>
+              <span>Base64url payload</span>
             </label>
             <div class="range-row">
               <input id="claimsSize" type="range" min="120" max="2048" step="10" value="320">
@@ -316,7 +65,7 @@
             <div class="hint">Represents <code>iss</code>, <code>sub</code>, <code>aud</code>, <code>jti</code>, <code>par_hash</code>, scopes, and delegation constraints.</div>
           </div>
 
-          <div class="field" style="margin-bottom:0;">
+          <div class="field">
             <label>Wire Framing &amp; Adjacent Overhead</label>
             <label class="checkbox-box">
               <input id="includeJws" type="checkbox" checked>
@@ -332,7 +81,7 @@
                 <span>Adds <code>DPoP:</code> header (~400 bytes + selected signature size).</span>
               </div>
             </label>
-            <label class="checkbox-box" style="margin-bottom:0;">
+            <label class="checkbox-box">
               <input id="includeBaseline" type="checkbox">
               <div>
                 <strong>Include Baseline HTTP Headers (~500 bytes)</strong>
@@ -347,7 +96,7 @@
             <h2>Exact Raw Header / JSON Paste</h2>
             <span class="pill">UTF-8 Byte Count</span>
           </div>
-          <div class="field" style="margin-bottom:0;">
+          <div class="field">
             <label for="rawInput">Paste raw <code>WIMSE-Delegation-Chain</code> value or JSON object</label>
             <textarea id="rawInput" placeholder="eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9..."></textarea>
             <div class="hint">Measured locally using <code>TextEncoder().encode()</code>. Nothing leaves your browser.</div>
@@ -483,7 +232,7 @@
       function update() {
         const encoder = new TextEncoder();
         const hdrName = headerNameEl.value.trim() || "WIMSE-Delegation-Chain";
-        const hdrOverhead = encoder.encode(hdrName).length + 4; // ": " + CRLF
+        const hdrOverhead = encoder.encode(hdrName).length + 4;
 
         let total = 0;
 
@@ -505,15 +254,11 @@
             rows.push(`<tr><td>Hop ${i + 1} (DT_${i})</td><td>${fmt(claims)}</td><td>${fmt(sig)}</td><td>${fmt(framing)}</td><td>${fmt(cumulative)}</td></tr>`);
           }
 
-          let extra = 0;
           if (includeDpopEl.checked) {
-            const dpop = 400 + sig;
-            extra += dpop;
-            cumulative += dpop;
+            cumulative += 400 + sig;
             rows.push(`<tr><td>DPoP Proof Header</td><td>400 B</td><td>${fmt(sig)}</td><td>&mdash;</td><td>${fmt(cumulative)}</td></tr>`);
           }
           if (includeBaselineEl.checked) {
-            extra += 500;
             cumulative += 500;
             rows.push(`<tr><td>Baseline HTTP Headers</td><td>&mdash;</td><td>&mdash;</td><td>500 B</td><td>${fmt(cumulative)}</td></tr>`);
           }
@@ -536,7 +281,8 @@
         kpiTotal.textContent = fmt(total);
         kpiTotalKb.textContent = `${(total / 1024).toFixed(2)} KB on wire`;
         kpiPct.textContent = `${pct8k.toFixed(1)}%`;
-        kpiPct.style.color = pct8k >= 100 ? "#b91c1c" : pct8k >= 80 ? "#b45309" : "#047857";
+        kpiPct.classList.remove("is-pass", "is-warn", "is-fail");
+        kpiPct.classList.add(pct8k >= 100 ? "is-fail" : pct8k >= 80 ? "is-warn" : "is-pass");
         kpiPctSub.textContent = pct8k >= 100 ? "Exceeds Nginx/Apache default" : "Within Nginx/Apache default";
 
         renderLimits(total);
