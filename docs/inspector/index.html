@@ -14,7 +14,10 @@
         <div class="inspector-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <strong>Preset Scenario</strong>
-            <button id="openInspectorHelp" class="inspector-btn" data-help-src="./help.html" type="button">Help</button>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span id="editStatePill" class="pill">Preset: POS-01</span>
+              <button id="openInspectorHelp" class="inspector-btn" data-help-src="./help.html" type="button">Help</button>
+            </div>
           </div>
           <select id="presetSelect" class="inspector-input" style="margin-top:8px;">
             <option value="POS-01">POS-01: Valid Delegated Tool Call (ALLOW)</option>
@@ -47,7 +50,7 @@
 
         <div class="dark-box">
           <div class="dark-box-head">
-            <span>MCP JSON-RPC 2.0 Request <small>Tool invocation payload (tools/call)</small></span>
+            <span>MCP JSON-RPC 2.0 Request <small>Editable live input (tools/call envelope &amp; params.name)</small></span>
             <button id="fmtRpc" class="inspector-btn" type="button">Format JSON</button>
           </div>
           <textarea id="rpcEditor" class="inspector-code"></textarea>
@@ -55,10 +58,13 @@
 
         <div class="dark-box">
           <div class="dark-box-head">
-            <span>WIMSE Delegation, Retry &amp; Gate Context <small>Chain, jti lifecycle, revocation_status, retry_trace, header_bytes</small></span>
+            <span>WIMSE Delegation, Retry &amp; Gate Context <small>Editable live input; changes re-evaluate immediately</small></span>
             <button id="fmtCtx" class="inspector-btn" type="button">Format JSON</button>
           </div>
           <textarea id="ctxEditor" class="inspector-code"></textarea>
+          <div style="margin-top:8px;font-size:0.74rem;color:#94a3b8;">
+            Active evaluated keys: <code>delegation_chain</code>, <code>max_depth</code>, <code>scope_requested</code>, <code>scope_granted</code>, <code>ttl_remaining_sec</code>, <code>jti_state</code>, <code>revocation_status</code>, <code>policy_allowlist</code>, <code>header_bytes</code>, <code>retry_trace</code>, <code>receiver_observation</code>.
+          </div>
         </div>
 
         <div class="dark-box">
@@ -248,6 +254,8 @@
       }
     };
 
+    let activePresetKey = "POS-01";
+    let presetSnapshot = { rpc: "", ctx: "" };
     let baseline = null;
     let lastReportMd = "";
 
@@ -257,6 +265,15 @@
       el.classList.add("show");
       clearTimeout(showToast._timer);
       showToast._timer = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    function syncEditState() {
+      const dirty =
+        document.getElementById("rpcEditor").value !== presetSnapshot.rpc ||
+        document.getElementById("ctxEditor").value !== presetSnapshot.ctx;
+      document.getElementById("editStatePill").textContent = dirty
+        ? `Custom edit (from ${activePresetKey})`
+        : `Preset: ${activePresetKey}`;
     }
 
     function decodeProof(raw) {
@@ -286,6 +303,7 @@
     }
 
     function evaluate() {
+      syncEditState();
       const limit = Math.max(256, Number(document.getElementById("gatewayLimit").value || 8192));
       const shouldRedact = document.getElementById("redactMode").value === "on";
       let rpc = {};
@@ -460,12 +478,16 @@
     });
 
     function loadPreset(k) {
-      const p = PRESETS[k] || PRESETS["POS-01"];
-      document.getElementById("presetSelect").value = k;
-      document.getElementById("rpcEditor").value = JSON.stringify(p.rpc, null, 2);
-      document.getElementById("ctxEditor").value = JSON.stringify(p.ctx, null, 2);
+      activePresetKey = PRESETS[k] ? k : "POS-01";
+      const p = PRESETS[activePresetKey];
+      const rpcText = JSON.stringify(p.rpc, null, 2);
+      const ctxText = JSON.stringify(p.ctx, null, 2);
+      presetSnapshot = { rpc: rpcText, ctx: ctxText };
+      document.getElementById("presetSelect").value = activePresetKey;
+      document.getElementById("rpcEditor").value = rpcText;
+      document.getElementById("ctxEditor").value = ctxText;
       document.getElementById("proofEditor").value = p.proof || "";
-      document.querySelectorAll(".inspector-chip").forEach((c) => c.classList.toggle("is-active", c.dataset.k === k));
+      document.querySelectorAll(".inspector-chip").forEach((c) => c.classList.toggle("is-active", c.dataset.k === activePresetKey));
       evaluate();
     }
 
@@ -473,6 +495,8 @@
     document.getElementById("runBtn").addEventListener("click", evaluate);
     document.getElementById("gatewayLimit").addEventListener("input", evaluate);
     document.getElementById("redactMode").addEventListener("change", evaluate);
+    document.getElementById("rpcEditor").addEventListener("input", evaluate);
+    document.getElementById("ctxEditor").addEventListener("input", evaluate);
     document.getElementById("proofEditor").addEventListener("input", evaluate);
 
     document.getElementById("fmtRpc").onclick = () => {
@@ -526,11 +550,13 @@
     if (location.hash.startsWith("#state=")) {
       try {
         const parsed = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(7)))));
-        document.getElementById("presetSelect").value = parsed.preset || "POS-01";
+        activePresetKey = PRESETS[parsed.preset] ? parsed.preset : "POS-01";
+        presetSnapshot = { rpc: parsed.rpc, ctx: parsed.ctx };
+        document.getElementById("presetSelect").value = activePresetKey;
         document.getElementById("gatewayLimit").value = parsed.limit || "8192";
         document.getElementById("rpcEditor").value = parsed.rpc;
         document.getElementById("ctxEditor").value = parsed.ctx;
-        document.querySelectorAll(".inspector-chip").forEach((c) => c.classList.toggle("is-active", c.dataset.k === (parsed.preset || "POS-01")));
+        document.querySelectorAll(".inspector-chip").forEach((c) => c.classList.toggle("is-active", c.dataset.k === activePresetKey));
         evaluate();
       } catch {
         loadPreset("POS-01");
