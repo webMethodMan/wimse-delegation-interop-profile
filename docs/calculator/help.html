@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Help: Header Size &amp; Wire-Overhead Calculator</title>
+</head>
+<body>
+  <main class="help-content">
+    <h2>WIMSE Header Size &amp; Wire-Overhead Calculator</h2>
+    <p>Model <code>WIMSE-Delegation-Chain</code> header byte budgets against common proxy and gateway header limits.</p>
+    <h3>How to Use</h3>
+    <ol>
+      <li>Choose <strong>Estimator Mode</strong> to sweep hop counts, signature schemes, and per-hop payload sizes, or <strong>Exact Paste Mode</strong> to measure a real header.</li>
+      <li>Compare total wire bytes against Nginx/Apache, Envoy, AWS ALB, and Cloudflare ceilings to spot HTTP 431 risk early.</li>
+      <li>Feed the measured byte total into the <code>header_bytes</code> field of the <a href="../inspector/index.html">Inspector</a>.</li>
+    </ol>
+  </main>
+</body>
+</html>
