@@ -6,186 +6,6 @@
   <title>MCP Request &amp; Policy Inspector</title>
   <link rel="stylesheet" href="../shared/site.css" />
   <script src="../shared/chrome.js" defer></script>
-  <style>
-    main.container {
-      max-width: 1160px;
-      margin: 24px auto;
-      padding: 0 20px 40px;
-    }
-    .inspector-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-      gap: 16px;
-      align-items: start;
-    }
-    .inspector-grid > div,
-    .inspector-card,
-    .dark-box,
-    .verdict-panel {
-      min-width: 0;
-      max-width: 100%;
-    }
-    @media (max-width: 1020px) {
-      .inspector-grid {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-    .inspector-card {
-      background: #fff;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      padding: 16px;
-      margin-bottom: 14px;
-    }
-    .inspector-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 10px;
-    }
-    .inspector-chip {
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-      color: #0f172a;
-      border-radius: 999px;
-      padding: 4px 10px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .inspector-chip.is-active {
-      background: #0b192c;
-      color: #fff;
-      border-color: #0b192c;
-    }
-    .inspector-controls {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-      margin-top: 12px;
-    }
-    @media (max-width: 640px) {
-      .inspector-controls {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-    .dark-box {
-      background: #081226;
-      border: 1px solid #1e2d4d;
-      border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 14px;
-      color: #e2e8f0;
-    }
-    .dark-box-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-      font-size: 0.84rem;
-      font-weight: 600;
-    }
-    .dark-box-head small {
-      display: block;
-      color: #94a3b8;
-      font-weight: 400;
-      font-size: 0.74rem;
-    }
-    textarea.inspector-code,
-    select.inspector-input,
-    input.inspector-input {
-      width: 100%;
-      max-width: 100%;
-      background: #050c1a;
-      color: #e2e8f0;
-      border: 1px solid #1e2d4d;
-      border-radius: 6px;
-      padding: 8px 10px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.8rem;
-      overflow-x: auto;
-    }
-    textarea.inspector-code {
-      min-height: 165px;
-      line-height: 1.45;
-      resize: vertical;
-    }
-    textarea.inspector-code.compact {
-      min-height: 76px;
-    }
-    .verdict-panel {
-      border-radius: 10px;
-      padding: 14px 16px;
-      border: 1.5px solid #86efac;
-      background: #ecfdf5;
-      margin-bottom: 14px;
-    }
-    .verdict-panel.is-deny {
-      background: #fef2f2;
-      border-color: #fca5a5;
-    }
-    .verdict-panel.is-warn {
-      background: #fffbeb;
-      border-color: #fcd34d;
-    }
-    .verdict-title {
-      font-size: 1.3rem;
-      font-weight: 800;
-      margin: 4px 0;
-    }
-    .checklist-row {
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 9px 0;
-      border-top: 1px solid #e2e8f0;
-      font-size: 0.84rem;
-    }
-    .checklist-row:first-child {
-      border-top: 0;
-      padding-top: 0;
-    }
-    .inspector-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-    .inspector-btn {
-      border: 1px solid #cbd5e1;
-      background: #fff;
-      color: #0f172a;
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .inspector-btn.primary {
-      background: #0b192c;
-      color: #fff;
-      border-color: #0b192c;
-    }
-    .toast {
-      position: fixed;
-      bottom: 18px;
-      right: 18px;
-      background: #000042;
-      color: #fff;
-      border: 1px solid #00a8cc;
-      border-radius: 8px;
-      padding: 9px 14px;
-      font-size: 0.82rem;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-      z-index: 60;
-    }
-    .toast.show {
-      opacity: 1;
-    }
-  </style>
 </head>
 <body data-page="inspector">
   <main class="container">
@@ -256,7 +76,7 @@
             <span>DETERMINISTIC GATE VERDICT</span>
             <span id="reasonCode">REASON: NONE</span>
           </div>
-          <div id="verdictTitle" class="verdict-title">ALLOW — 200 OK</div>
+          <div id="verdictTitle" class="verdict-title">ALLOW - 200 OK</div>
           <div id="verdictSummary" style="font-size:0.86rem;"></div>
         </div>
 
@@ -445,4 +265,279 @@
       const parts = trimmed.split(".");
       if (parts.length < 2) return { unverified_structure_only: true, error: "Expected JWT/DPoP segments" };
       try {
-        const decodeSeg = (seg) => JSON.
+        const decodeSeg = (seg) => JSON.parse(atob(seg.replace(/-/g, "+").replace(/_/g, "/")));
+        return { unverified_structure_only: true, header: decodeSeg(parts[0]), payload: decodeSeg(parts[1]) };
+      } catch {
+        return { unverified_structure_only: true, error: "Base64url decode failed" };
+      }
+    }
+
+    function redact(obj) {
+      const clone = JSON.parse(JSON.stringify(obj));
+      const walk = (node) => {
+        if (!node || typeof node !== "object") return;
+        for (const k of Object.keys(node)) {
+          if (/token|secret|jti|key|sig|bearer/i.test(k)) node[k] = "[REDACTED]";
+          else walk(node[k]);
+        }
+      };
+      walk(clone);
+      return clone;
+    }
+
+    function evaluate() {
+      const limit = Math.max(256, Number(document.getElementById("gatewayLimit").value || 8192));
+      const shouldRedact = document.getElementById("redactMode").value === "on";
+      let rpc = {};
+      let ctx = {};
+      let ok = true;
+      const checks = [];
+
+      try {
+        rpc = JSON.parse(document.getElementById("rpcEditor").value);
+      } catch {
+        ok = false;
+        checks.push({ name: "JSON-RPC 2.0 Envelope", detail: "Invalid JSON", status: "DENY", code: "NEG-01" });
+      }
+      try {
+        ctx = JSON.parse(document.getElementById("ctxEditor").value);
+      } catch {
+        ok = false;
+        checks.push({ name: "Delegation Context", detail: "Invalid JSON", status: "DENY", code: "NEG-02" });
+      }
+
+      if (ok) {
+        checks.push(
+          rpc.jsonrpc === "2.0" && rpc.method === "tools/call"
+            ? { name: "JSON-RPC 2.0 Envelope", detail: "Valid tools/call envelope", status: "PASS" }
+            : { name: "JSON-RPC 2.0 Envelope", detail: "Expected jsonrpc 2.0 & tools/call", status: "DENY", code: "NEG-01" }
+        );
+
+        const chain = Array.isArray(ctx.delegation_chain) ? ctx.delegation_chain : [];
+        let cOk = chain.length > 0 && chain.length <= Number(ctx.max_depth || 4);
+        for (let i = 1; i < chain.length; i++) {
+          if (chain[i].parent_hash !== chain[i - 1].hash) cOk = false;
+        }
+        checks.push({
+          name: "Delegation Chain Integrity",
+          detail: cOk ? `Depth ${chain.length} linked hops` : "Chain/depth/hash mismatch",
+          status: cOk ? "PASS" : "DENY",
+          code: "NEG-02"
+        });
+
+        const sOk = !ctx.scope_requested || ctx.scope_requested === ctx.scope_granted;
+        checks.push({
+          name: "Monotonic Attenuation",
+          detail: sOk ? "Scope within bounds" : `${ctx.scope_requested} > ${ctx.scope_granted}`,
+          status: sOk ? "PASS" : "DENY",
+          code: "NEG-01"
+        });
+
+        const tOk = Number(ctx.ttl_remaining_sec ?? 1) > 0;
+        checks.push({
+          name: "Grant TTL & Freshness",
+          detail: tOk ? `TTL ${ctx.ttl_remaining_sec}s` : `Expired (${ctx.ttl_remaining_sec}s)`,
+          status: tOk ? "PASS" : "DENY",
+          code: "NEG-03"
+        });
+
+        const jti = String(ctx.jti_state || "CLEAR").toUpperCase();
+        checks.push({
+          name: "Single-Use jti Lifecycle",
+          detail: `State: ${jti}`,
+          status: jti === "CONFIRMED" ? "DENY" : "PASS",
+          code: "NEG-07"
+        });
+
+        const rev = String(ctx.revocation_status || "OK");
+        checks.push({
+          name: "Revocation Freshness",
+          detail: rev === "OK" ? "Fresh" : `Fail-closed (${rev})`,
+          status: rev === "OK" ? "PASS" : "DENY",
+          code: "NEG-12"
+        });
+
+        const seq = Array.isArray(ctx.retry_trace?.status_sequence) ? ctx.retry_trace.status_sequence : [];
+        const rBad = seq.includes(503) && seq.includes("P2") && ctx.retry_trace?.digest_match === false;
+        checks.push({
+          name: "503-then-P2 Retry Trace",
+          detail: rBad ? "Digest mismatch on P2 retry" : "No conflicting mismatch",
+          status: rBad ? "DENY" : "PASS",
+          code: "NEG-08a"
+        });
+
+        const tool = rpc.params?.name;
+        const allow = Array.isArray(ctx.policy_allowlist) ? ctx.policy_allowlist : [];
+        checks.push({
+          name: "Tool Allowlist",
+          detail: !tool || allow.includes(tool) ? `${tool || "n/a"} permitted` : `${tool} not allowlisted`,
+          status: !tool || allow.includes(tool) ? "PASS" : "DENY",
+          code: "NEG-01"
+        });
+
+        const bytes = Number(ctx.header_bytes || 0);
+        checks.push({
+          name: "HTTP 431 Header Budget",
+          detail: `${bytes}B / ${limit}B`,
+          status: bytes > limit ? "WARN" : "PASS",
+          code: "HTTP-431"
+        });
+
+        const obs = ctx.receiver_observation || {};
+        checks.push({
+          name: "Receiver Observation",
+          detail: obs.arrival_count === 0 && !obs.zero_arrival_reason ? "Missing zero_arrival_reason" : "Consistent",
+          status: obs.arrival_count === 0 && !obs.zero_arrival_reason ? "WARN" : "PASS",
+          code: "OBS-ZERO"
+        });
+      }
+
+      const proof = decodeProof(document.getElementById("proofEditor").value);
+      if (proof?.error) {
+        checks.push({ name: "DPoP / JWT Structure", detail: proof.error, status: "WARN", code: "DPOP-STRUCT" });
+      }
+
+      const deny = checks.find((c) => c.status === "DENY");
+      const warn = checks.find((c) => c.status === "WARN");
+      const verdict = deny ? "DENY" : warn ? "WARN" : "ALLOW";
+      const code = deny?.code || warn?.code || "NONE";
+
+      const panel = document.getElementById("verdictPanel");
+      panel.className = `verdict-panel ${verdict === "DENY" ? "is-deny" : verdict === "WARN" ? "is-warn" : ""}`;
+      document.getElementById("reasonCode").textContent = `REASON: ${code}`;
+      document.getElementById("verdictTitle").textContent =
+        verdict === "ALLOW" ? "ALLOW - 200 OK" : verdict === "WARN" ? "WARN - REVIEW BUDGET / TRACE" : `DENY - ${code}`;
+      document.getElementById("verdictSummary").textContent = (deny || warn)?.detail || "All deterministic checks passed.";
+
+      const pass = checks.filter((c) => c.status === "PASS").length;
+      document.getElementById("checklistScore").textContent = `${pass} / ${checks.length} PASS`;
+      document.getElementById("checklist").innerHTML = checks
+        .map((c) => `<div class="checklist-row"><div><strong>${c.name}</strong><br><small style="color:#64748b;">${c.detail}</small></div><strong>${c.status}</strong></div>`)
+        .join("");
+
+      const active = checks.filter((c) => c.status !== "PASS").map((c) => c.code || c.name);
+      const diff = baseline
+        ? {
+            baseline: baseline.verdict,
+            current: verdict,
+            added: active.filter((x) => !baseline.codes.includes(x)),
+            resolved: baseline.codes.filter((x) => !active.includes(x))
+          }
+        : "No baseline set";
+
+      const rec = {
+        decision: verdict,
+        reason_code: code,
+        jti_state: ctx.jti_state || "UNKNOWN",
+        revocation_status: ctx.revocation_status || "UNKNOWN",
+        header_budget: { bytes: Number(ctx.header_bytes || 0), limit_bytes: limit },
+        diff,
+        decoded_proof_unverified: proof
+      };
+      document.getElementById("outputEditor").value = JSON.stringify(rec, null, 2);
+
+      lastReportMd = [
+        "### MCP Inspector Report",
+        `- Verdict: **${verdict}** (\`${code}\`)`,
+        `- Header budget: ${Number(ctx.header_bytes || 0)} / ${limit} bytes`,
+        "```json",
+        JSON.stringify({ rec, rpc: shouldRedact ? redact(rpc) : rpc, ctx: shouldRedact ? redact(ctx) : ctx }, null, 2),
+        "```"
+      ].join("\n");
+
+      window.__lastEval = { verdict, codes: active };
+    }
+
+    const chips = document.getElementById("presetChips");
+    Object.entries(PRESETS).forEach(([k, v]) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "inspector-chip";
+      btn.dataset.k = k;
+      btn.textContent = v.label;
+      btn.onclick = () => loadPreset(k);
+      chips.appendChild(btn);
+    });
+
+    function loadPreset(k) {
+      const p = PRESETS[k] || PRESETS["POS-01"];
+      document.getElementById("presetSelect").value = k;
+      document.getElementById("rpcEditor").value = JSON.stringify(p.rpc, null, 2);
+      document.getElementById("ctxEditor").value = JSON.stringify(p.ctx, null, 2);
+      document.getElementById("proofEditor").value = p.proof || "";
+      document.querySelectorAll(".inspector-chip").forEach((c) => c.classList.toggle("is-active", c.dataset.k === k));
+      evaluate();
+    }
+
+    document.getElementById("presetSelect").onchange = (e) => loadPreset(e.target.value);
+    document.getElementById("runBtn").addEventListener("click", evaluate);
+    document.getElementById("gatewayLimit").addEventListener("input", evaluate);
+    document.getElementById("redactMode").addEventListener("change", evaluate);
+    document.getElementById("proofEditor").addEventListener("input", evaluate);
+
+    document.getElementById("fmtRpc").onclick = () => {
+      try {
+        rpcEditor.value = JSON.stringify(JSON.parse(rpcEditor.value), null, 2);
+        evaluate();
+      } catch {
+        showToast("Invalid JSON-RPC payload");
+      }
+    };
+    document.getElementById("fmtCtx").onclick = () => {
+      try {
+        ctxEditor.value = JSON.stringify(JSON.parse(ctxEditor.value), null, 2);
+        evaluate();
+      } catch {
+        showToast("Invalid context JSON");
+      }
+    };
+    document.getElementById("clearProof").onclick = () => {
+      proofEditor.value = "";
+      evaluate();
+    };
+    document.getElementById("setBaselineBtn").onclick = () => {
+      if (window.__lastEval) {
+        baseline = { verdict: window.__lastEval.verdict, codes: [...window.__lastEval.codes] };
+        evaluate();
+        showToast("Baseline captured");
+      }
+    };
+    document.getElementById("copyReportBtn").onclick = () => {
+      navigator.clipboard?.writeText(lastReportMd);
+      showToast("Redacted report copied");
+    };
+    document.getElementById("copyLinkBtn").onclick = () => {
+      const state = btoa(
+        unescape(
+          encodeURIComponent(
+            JSON.stringify({
+              preset: presetSelect.value,
+              limit: gatewayLimit.value,
+              rpc: rpcEditor.value,
+              ctx: ctxEditor.value
+            })
+          )
+        )
+      );
+      navigator.clipboard?.writeText(`${location.origin}${location.pathname}#state=${state}`);
+      showToast("Permalink copied");
+    };
+
+    if (location.hash.startsWith("#state=")) {
+      try {
+        const parsed = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(7)))));
+        document.getElementById("presetSelect").value = parsed.preset || "POS-01";
+        document.getElementById("gatewayLimit").value = parsed.limit || "8192";
+        document.getElementById("rpcEditor").value = parsed.rpc;
+        document.getElementById("ctxEditor").value = parsed.ctx;
+        document.querySelectorAll(".inspector-chip").forEach((c) => c.classList.toggle("is-active", c.dataset.k === (parsed.preset || "POS-01")));
+        evaluate();
+      } catch {
+        loadPreset("POS-01");
+      }
+    } else {
+      loadPreset("POS-01");
+    }
+  </script>
+</body>
+</html>
