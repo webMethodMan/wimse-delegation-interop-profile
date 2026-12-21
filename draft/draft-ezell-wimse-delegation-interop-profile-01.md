@@ -225,9 +225,16 @@ This document makes no requests of IANA.
 
 ## 8.2. Informative References
 
+- **[I-D.ietf-wimse-arch]** WIMSE Working Group, "Workload Identity in Multi System Environments (WIMSE) Architecture", Work in Progress, draft-ietf-wimse-arch-09, November 2026.
+- **[I-D.ietf-wimse-workload-identity-practices]** WIMSE Working Group, "Workload Identity Practices", Work in Progress, draft-ietf-wimse-workload-identity-practices-09, November 2026.
 - **[I-D.ietf-wimse-workload-creds]** WIMSE Working Group, "Workload Identity Credentials", Work in Progress, draft-ietf-wimse-workload-creds.
-- **[EMILIA]** Schrock, I., "EMILIA Protocol: Execution Management, Idempotency, and Lifecycle Interoperability for Agents", Work in Progress, 2026.
+- **[I-D.ietf-wimse-http-signature]** WIMSE Working Group, "HTTP Message Signatures for Workload Identity", Work in Progress, draft-ietf-wimse-http-signature-08, October 2026.
+- **[I-D.ietf-wimse-aims]** WIMSE Working Group, "AI Identity Management System", Work in Progress, draft-ietf-wimse-aims-01, November 2026.
+- **[I-D.hulea-wimse-agent-mandate]** Hulea, et al., "Agent Mandate", Work in Progress, draft-hulea-wimse-agent-mandate-01, November 2026.
+- **[I-D.reece-wimse-cross-org-delegation]** Reece, et al., "Cross-Organization Delegation", Work in Progress, draft-reece-wimse-cross-org-delegation-02, August 2026.
 - **[I-D.molas-agent-principal-refs]** Molas, M., "Chain-Scoped Principal References for Delegated Agent Workloads", Work in Progress, draft-molas-agent-principal-refs.
+- **[I-D.tanase-ain-authoritative-resolution]** Tanase, E., "AIN Authoritative Resolution", Work in Progress, draft-tanase-ain-authoritative-resolution-01.
+- **[EMILIA]** Schrock, I., "EMILIA Protocol: Execution Management, Idempotency, and Lifecycle Interoperability for Agents", Work in Progress, 2026.
 
 # Appendix A. Changes from -00 to -01
 
@@ -239,6 +246,7 @@ This document makes no requests of IANA.
 - Added support for chain-scoped `DT_0.sub` principal references resolvable only by the root issuer ([I-D.molas-agent-principal-refs]) with byte-for-byte equality constraints across hops, and updated MCP Streamable HTTP transport bindings to MCP Revision 2026-07-28 with RFC 9728 Protected Resource Metadata discovery and DPoP challenge parameters.
 - Incorporated the recomputable `receiver_observation` evidence bundle (`protected_receiver_id`, `in_scope_paths` with `coverage_complete`, `denied_at_unix`, `denial_reason_code`, `observation_deadline_unix` with clock source, `arrival_log_digest` with algorithm and canonicalization, and the three-state outcome enum `refuted` / `supported` / `unverified`) into Section 5.2.1, preserving the rule that partial coverage cannot be reported as `supported`.
 - Updated Section 5.2 conformance rows for `NEG-08a` (initial `revocation_unreachable` reason when `endpoint_reachable` is false on a 400s cache refresh) and `NEG-10c` (including `503` alongside `409` while unresolved, keeping `403` for confirmed pre-dispatch non-execution), and clarified receiver-observation attribution edge cases (`C1` vs `C2` and unattributed first records).
+- Refreshed Informative References with current WIMSE working group and related individual draft revisions.
 
 # Appendix B. Implementation Status
 
@@ -249,9 +257,10 @@ This section records the status of known implementations of the protocol defined
 
 # Acknowledgements
 
-The author wishes to thank Iman Schrock for valuable contributions and architectural insights on lost-response retry ambiguity, operation vs. action tracking decoupling, and pre-call non-execution provider reconciliation from the EMILIA Protocol, J S He for contributions regarding unenforceable aggregate constraints and audit verification boundaries, Marc Miro i Rierola for off-list review on chain-scoped `DT_0.sub` principal references and MCP 2026-07-28 / RFC 9728 Protected Resource Metadata, as well as Dennis Christie (ASIN-HHC) for the `receiver_observation` field mapping and non-WIMSE gap analysis (noting that ASIN-HHC is not a WIMSE implementation).
+The author wishes to thank Iman Schrock for valuable contributions and architectural insights on lost-response retry ambiguity, operation vs. action tracking decoupling, and pre-call non-execution provider reconciliation from the EMILIA Protocol, Songbo Bu for comparing Section 4.2 against Principal Binding -09 Section 8.1.3, sharing paired traces, and flagging the status-lookup regression assertion on retry, J S He for contributions regarding unenforceable aggregate constraints and audit verification boundaries, Marc Miro i Rierola for off-list review on chain-scoped `DT_0.sub` principal references and MCP 2026-07-28 / RFC 9728 Protected Resource Metadata, Rafael Asor for reviewing `-00` against `draft-asor-wimse-agent-delegation-chain`, mapping NEG-01 through NEG-12 for Section 6.5, and flagging the `[0, max_status_age)` freshness boundary and terminology corrections, Abisheak P for contributing the `nti-spec` receipt JSON schema and fail-closed `INCONCLUSIVE` logic in `conformance/schema/`, Yunpeng for flagging MCP Streamable HTTP wire-level edge cases across SSE and POST, Ravindra Annam for adversarial scenario, multi-path receiver observation, and status-freshness review, Elena Tanase for sharing `draft-tanase-ain-authoritative-resolution-01` and discussing the trust-plane / enforcement-plane split, Pavan Kumar Dubasi for implementer review from the Attestix side, Dick Brooks for OT/industrial messaging context (OpenFMB, offline OT gateways, and PQC boundaries), and Dennis Christie (ASIN-HHC) for the `receiver_observation` field mapping and non-WIMSE gap analysis (noting that ASIN-HHC is not a WIMSE implementation).
 
 # Author's Address
+
 Theo Ezell
 Organization: Ezell Applied Intelligence
 Email: theo.ezell@gmail.com
