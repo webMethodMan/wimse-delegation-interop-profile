@@ -93,7 +93,7 @@
         "max_status_age_secs": {
           "type": "integer",
           "minimum": 0,
-          "description": "Inclusive maximum age (in seconds) for cached revocation status artifacts."
+          "description": "Upper-bound age (in seconds) for status artifacts; strictly fresh when age < max_status_age_secs."
         },
         "clock_skew_secs": {
           "type": "integer",
@@ -348,8 +348,24 @@
     "receipt_binding": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Optional receipt and digest metadata aligned with nti.wimse.interop/1.",
+      "description": "Optional receipt and digest metadata aligned with nti.wimse.interop/1 (nti-receipt-schema.json).",
       "properties": {
+        "receipt_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "attempt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "log_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observation_id": {
+          "type": "string",
+          "minLength": 1
+        },
         "capability_id": {
           "type": "string"
         },
@@ -358,6 +374,26 @@
         },
         "body_digest": {
           "type": "string"
+        },
+        "response_digest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "merkle_root": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         },
         "canonicalization": {
           "type": "string",
@@ -576,6 +612,7 @@
             "revoked",
             "revocation_stale",
             "revocation_unreachable",
+            "status_unknown",
             "unenforceable_constraint",
             "outcome_unresolved"
           ],
@@ -614,10 +651,16 @@
         "receiver_observation": {
           "type": "object",
           "additionalProperties": false,
+          "required": [
+            "protected_receiver_id",
+            "coverage_complete",
+            "expected_assertion_status"
+          ],
           "properties": {
-            "receiver_id": {
+            "protected_receiver_id": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "Target service URI or receiver identity."
             },
             "required_paths": {
               "type": "array",
@@ -630,6 +673,10 @@
               "items": {
                 "type": "string"
               }
+            },
+            "coverage_complete": {
+              "type": "boolean",
+              "description": "True only when all required ingress, retry, and store-and-forward paths are covered through observation_deadline_unix."
             },
             "denied_at_unix": {
               "type": [
@@ -644,6 +691,20 @@
                 "null"
               ]
             },
+            "clock_source": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Authoritative clock source for denied_at_unix and observation_deadline_unix."
+            },
+            "clock_skew_secs": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
             "observation_deadline_unix": {
               "type": [
                 "integer",
@@ -656,6 +717,36 @@
                 "string",
                 "null"
               ]
+            },
+            "arrival_log_digest_meta": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": false,
+              "required": [
+                "algorithm",
+                "canonicalization"
+              ],
+              "properties": {
+                "algorithm": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "canonicalization": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "arrivals_observed_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "non_wimse_source": {
+              "type": "boolean",
+              "default": false,
+              "description": "True for non-WIMSE ledgers such as ASIN-HHC; cannot yield supported without receiver-supplied fields."
             },
             "unsuppliable_fields": {
               "type": "array",
@@ -677,6 +768,55 @@
               "if": {
                 "properties": {
                   "expected_assertion_status": {
+                    "const": "supported"
+                  }
+                },
+                "required": [
+                  "expected_assertion_status"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "coverage_complete": {
+                    "const": true
+                  },
+                  "non_wimse_source": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "coverage_complete",
+                  "observation_deadline_unix",
+                  "arrival_log_digest"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "expected_assertion_status": {
+                    "const": "refuted"
+                  }
+                },
+                "required": [
+                  "expected_assertion_status"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "arrivals_observed_count": {
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "arrivals_observed_count"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "expected_assertion_status": {
                     "const": "unverified"
                   }
                 },
@@ -685,7 +825,13 @@
                 ]
               },
               "then": {
+                "properties": {
+                  "coverage_complete": {
+                    "const": false
+                  }
+                },
                 "required": [
+                  "coverage_complete",
                   "unsuppliable_fields"
                 ]
               }

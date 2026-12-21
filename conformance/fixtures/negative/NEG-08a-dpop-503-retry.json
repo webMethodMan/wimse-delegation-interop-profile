@@ -16,7 +16,9 @@
           "kid": "tda-key-01",
           "alg": "ES256",
           "iss": "https://tda.example.org",
-          "allowed_algs": ["ES256"],
+          "allowed_algs": [
+            "ES256"
+          ],
           "max_depth_ceiling": 3
         }
       ]
@@ -89,13 +91,22 @@
     "reason_code": "revocation_unreachable",
     "downstream_invocations": 0,
     "receiver_observation": {
-      "receiver_id": "https://mcp.example.org/tools/write",
-      "required_paths": ["ingress:direct", "retry:queue"],
-      "observed_paths": ["ingress:direct", "retry:queue"],
+      "protected_receiver_id": "https://mcp.example.org/tools/write",
+      "required_paths": [
+        "ingress:direct",
+        "retry:queue"
+      ],
+      "observed_paths": [
+        "ingress:direct",
+        "retry:queue"
+      ],
       "denied_at_unix": 1765640000,
       "reason_code": "revocation_unreachable",
       "observation_deadline_unix": 1765640060,
-      "arrival_log_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      "arrival_log_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "expected_assertion_status": "supported",
+      "coverage_complete": true,
+      "non_wimse_source": false
     }
   }
 }

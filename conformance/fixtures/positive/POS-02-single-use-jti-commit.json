@@ -137,7 +137,12 @@
         "direct",
         "retry"
       ],
-      "expected_assertion_status": "supported"
+      "expected_assertion_status": "supported",
+      "protected_receiver_id": "https://mcp.example.org/tools/invoke",
+      "coverage_complete": true,
+      "non_wimse_source": false,
+      "observation_deadline_unix": 1765584060,
+      "arrival_log_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
     }
   }
 }
