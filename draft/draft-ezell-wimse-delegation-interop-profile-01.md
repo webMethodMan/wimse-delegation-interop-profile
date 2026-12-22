@@ -108,7 +108,7 @@ To align cleanly with `draft-asor-wimse-agent-delegation-chain-04`, each delegat
 * **Issuer (`iss`)**: Authority that minted and signed `DT_i`.
 * **Grant Identifier (`jti`) & Validity Window (`iat`, `nbf`, `exp`)**: Unique identifier and Unix epoch validity bounds for `DT_i`.
 * **Parent Linkage (`par_hash`)**: Unpadded `base64url(SHA-256(ASCII(JWS Signing Input)))` of the immediate parent token `DT_{i-1}` (matching `draft-asor-wimse-agent-delegation-chain-04`). Required for every child token `DT_i` (`i > 0`); MUST be omitted on the root token `DT_0`. Legacy references to `parent_hash` in earlier revisions map 1:1 to `par_hash`.
-* **Depth Bounds (`del_depth`, `del_max_depth`)**: Integer hop counters aligned with `draft-asor-wimse-agent-delegation-chain-04`. `del_max_depth` is a strictly positive integer (`>= 1`) representing the **maximum chain hop count** (where `DT_0` has `del_depth = 0`, and each derived child sets `del_depth == parent.del_depth + 1` and `del_max_depth <= parent.del_max_depth`). Every token in the chain (including the leaf) MUST satisfy **`del_depth < del_max_depth`**. The profile concept `max_depth` maps to `del_max_depth`, and remaining hops equal `del_max_depth - del_depth`. A `del_max_depth` of `0` is invalid and MUST be rejected with HTTP 403 Forbidden (`depth_exceeded`).
+* **Depth Bounds (`del_depth`, `del_max_depth`)**: Integer counters aligned with `draft-asor-wimse-agent-delegation-chain-04`. `del_max_depth` is a strictly positive integer (`>= 1`) representing the **maximum chain length** (total number of tokens in the chain, where `DT_0` has `del_depth = 0`, and each derived child sets `del_depth == parent.del_depth + 1` and `del_max_depth <= parent.del_max_depth`). Every token in the chain (including the leaf) MUST satisfy **`del_depth < del_max_depth`**. The profile concept `max_depth` maps to `del_max_depth`, and **remaining child hops equal `del_max_depth - del_depth - 1`**. For example, when `del_max_depth = 1`, root `DT_0` (`del_depth = 0`) has `1 - 0 - 1 = 0` child hops remaining, so a child at `del_depth = 1` is rejected (`1 < 1` is false). A `del_max_depth` of `0` is invalid and MUST be rejected with HTTP 403 Forbidden (`depth_exceeded`).
 * **Redelegation Flag (`allow_redelegation`)**: Profile extension boolean claim controlling whether a workload MAY mint a child token from `DT_i`. If omitted, implementations MUST treat `allow_redelegation` as `false` (fail closed). (See Section 7 regarding registration.)
 * **Structured Authority (`authorization_details`)**: Array of `{type, scopes, constraints}` objects evaluated under Section 3.2.
 
@@ -176,7 +176,7 @@ When a child grant is derived from a parent grant:
   * A child **MAY** add a **recognized** constraint key from the closed set above that was absent from `P.constraints` (further narrowing is permitted).
   * Any **unknown or unsupported** constraint key present in either `P.constraints` or `C.constraints` MUST fail closed: unknown keys in `C` not authorized by `P` return HTTP 403 (`scope_widened`); unsupported aggregate constraints (e.g., `max_subtree`) on a stateless/offline PEP return HTTP 503 (`unenforceable_constraint`, NEG-13).
 * If the parent grant sets `allow_redelegation` to `false` (or omits it), any derived child grant MUST be rejected with HTTP 403 Forbidden (`redelegation_disallowed`).
-* Every token in the chain (including the leaf) MUST satisfy **`del_depth < del_max_depth`** (with `del_max_depth >= 1`). Each child MUST also satisfy `child.del_depth == parent.del_depth + 1` and `child.del_max_depth <= parent.del_max_depth`. Any violation MUST be rejected with HTTP 403 Forbidden (`depth_exceeded`). This rule enforces a single uniform strict inequality across both intermediate and leaf tokens, matching the strict `<` leaf-index bound in `draft-asor-wimse-agent-delegation-chain-04`.
+* Every token in the chain (including the leaf) MUST satisfy **`del_depth < del_max_depth`** (with `del_max_depth >= 1`). Each child MUST also satisfy `child.del_depth == parent.del_depth + 1` and `child.del_max_depth <= parent.del_max_depth`. Any violation MUST be rejected with HTTP 403 Forbidden (`depth_exceeded`). This rule enforces a single uniform strict inequality across both intermediate and leaf tokens, matching the strict `<` chain-length check in `draft-asor-wimse-agent-delegation-chain-04`.
 * The PEP MUST distinguish the grant signer/issuer from the proof-of-possession holder bound to the current request.
 
 ## 3.3. Proof-of-Possession Binding and Trust Anchors
@@ -191,11 +191,22 @@ To eliminate single-use bypasses across differing `action_id` values or payload 
 
 1. **Grant-Redemption Record (keyed strictly by `jti`):** Permanently records first use of a single-use `jti` bound to `(sub, action_id, op_fingerprint, request_id, cnf.jkt)`. Any subsequent presentation of the same `jti` with a different `action_id` or `op_fingerprint` MUST fail closed with HTTP 403 Forbidden (`grant_replayed`), and an `ABORTED` `jti` MUST NEVER be reused.
 2. **Action-Idempotency Record (keyed strictly by `(sub, action_id)`):** Tracks execution of the logical side effect across retries and grants.
-   * **Operation Fingerprint (`op_fingerprint`):** Lowercase hex SHA-256 digest over UTF-8 canonical encoding `METHOD + "\n" + NORMALIZED_PATH_AND_QUERY + "\n" + CANONICAL_JSON_BODY`, where:
-     * `METHOD` is uppercase ASCII HTTP method (e.g., `POST`).
-     * `NORMALIZED_PATH_AND_QUERY` uses **RFC 3986 syntax-based normalization** ([RFC3986], Section 6.2.2): lowercase scheme/host omitted, dot-segments removed, percent-encoding hex digits uppercased, and query parameters sorted lexicographically by UTF-8 key then value.
+   * **Retention Window:** `COMMITTED` and `ABORTED` Action-Idempotency Records MUST be retained at least for the maximum configured grant lifetime (`exp`) plus `clock_skew_secs` and any applicable audit/reconciliation window (or permanently if the receiver requires unbounded single-use idempotency). If a deployment purges records after that retention period expires, `action_id` uniqueness is bounded to that retention window, while any still-valid old `jti` remains permanently rejected by its Grant-Redemption Record.
+   * **Operation Fingerprint (`op_fingerprint`):** Lowercase hex SHA-256 digest over the UTF-8 canonical string `METHOD + "\n" + ORIGIN + "\n" + NORMALIZED_PATH + "\n" + CANONICAL_QUERY + "\n" + CANONICAL_JSON_BODY`, where:
+     * `METHOD` is the uppercase ASCII HTTP method (e.g., `POST`).
+     * `ORIGIN` is `scheme://host[:non-default-port]` using lowercase scheme and host, omitting `:80` for `http` and `:443` for `https`.
+     * `NORMALIZED_PATH` applies **RFC 3986 syntax-based normalization** ([RFC3986], Section 6.2.2): dot-segments removed, unreserved percent-encoded bytes decoded, and remaining percent-encoding hex digits uppercased.
+     * `CANONICAL_QUERY` splits the raw query string on `&`, splits each component on the first `=`, treats empty values (`k=`) as `""` and bare keys (`k`) as `""`, decodes `+` as space (`0x20`), decodes unreserved percent-encoded bytes, re-encodes reserved bytes using uppercase percent-encoding, preserves repeated keys, and sorts all `(key, value)` pairs lexicographically by UTF-8 byte order (key first, then value) before joining with `=` and `&` (empty string if no query parameters).
      * `CANONICAL_JSON_BODY` is serialized using **JSON Canonicalization Scheme (JCS)** ([RFC8785]).
      Reusing `(sub, action_id)` with a different `op_fingerprint` MUST fail closed with HTTP 409 Conflict (`action_conflict`).
+   * **Fingerprint Test Vectors (Informative):**
+     * *Vector 1 (query reordering, `+` space, percent-encoding, JCS key sorting):*
+       * Raw: `POST https://MCP.EXAMPLE.ORG:443/v1/tools/../items?b=hello+world&a=2&a=1&empty=` with body `{"z":1,"a":"ok"}`
+       * Canonical string: `POST\nhttps://mcp.example.org\n/v1/items\na=1&a=2&b=hello%20world&empty=\n{"a":"ok","z":1}`
+       * UTF-8 bytes of canonical string are hashed directly with SHA-256 and encoded as lowercase hex.
+     * *Vector 2 (bare key equivalence and no query string):*
+       * Raw: `POST https://mcp.example.org/v1/run` with body `{}`
+       * Canonical string: `POST\nhttps://mcp.example.org\n/v1/run\n\n{}`
    * **Request Identifier (`request_id`):** Carried in `Idempotency-Key` (ASCII token/UUID, 1–128 characters) and enforced uniquely under the key **`(sub, request_id)`**. Reusing a `request_id` under the same `sub` with a different `action_id` or `op_fingerprint` MUST fail closed with HTTP 409 Conflict (`idempotency_key_reused`).
    * **Re-arming After `ABORTED` and New `jti` Handling:** A valid, previously unused `jti` whose delegation chain authorizes the action MAY transition an `ABORTED` `(sub, action_id)` record back to `IN_FLIGHT` **only** if `op_fingerprint` matches the prior record and the caller supplies a **new `request_id`** (not previously bound under `(sub, request_id)`). The Action-Idempotency Record is atomically updated to store the new `jti` and new `request_id`, while the old `jti` Grant-Redemption Record remains permanently `ABORTED`. Presenting a new `jti` for an existing `(sub, action_id)` while `IN_FLIGHT` returns HTTP 409 (`action_in_flight`); while `COMMITTED`, it returns HTTP 403 (`grant_replayed`). Any mismatch in bound `sub` or `cnf.jkt` MUST return HTTP 403 (`grant_replayed`) before evaluating `request_id` recovery.
 
@@ -320,15 +331,15 @@ Separating confirmed replay (`grant_replayed`) from known in-flight retries (`op
 
 # 7. IANA Considerations
 
-Upon Working Group adoption and publication, the WIMSE Working Group requests the following IANA registrations via this document (pending assignment, implementations MUST use the `urn:ietf:params:wimse:error:*` identifiers defined in Section 3.6 rather than ad-hoc aliases):
+Upon Working Group adoption and publication, the WIMSE Working Group requests the following **pending** IANA registrations via this document (none are currently assigned; pending assignment, implementations MUST use the `urn:ietf:params:wimse:error:*` identifiers defined in Section 3.6 rather than ad-hoc aliases):
 
 1. **HTTP Field Name Registry ([RFC9110], Section 16.3):**
    * Field Name: `WIMSE-Delegation-Chain`
-   * Status: Permanent
+   * Status: Pending Permanent Registration
    * Change Controller: IETF (WIMSE Working Group)
    * Reference: Section 2.3 of this document
 2. **IETF URN `params` Subnamespace Registry ([RFC3553], IETF Review):**
-   * Registry Entry: `wimse` subnamespace under `urn:ietf:params:`
+   * Registry Entry: `wimse` subnamespace under `urn:ietf:params:` (pending assignment)
    * Component Defined by This Document: `error:` (forming `urn:ietf:params:wimse:error:<hyphenated-reason-code>`, mapping underscores in `reason_code` to hyphens)
    * Reference: Section 3.6 of this document
 3. **JSON Web Token (JWT) Claims Registry:**
@@ -337,7 +348,7 @@ Upon Working Group adoption and publication, the WIMSE Working Group requests th
    * Change Controller: IETF (WIMSE Working Group)
    * Reference: Section 2.2 of this document
 
-Claims `del_depth`, `del_max_depth`, and `par_hash` are not registered by this profile; registration ownership rests with the upstream delegation-chain specification work (`draft-asor-wimse-agent-delegation-chain-04` and its companion claim-registration draft).
+Claims `del_depth`, `del_max_depth`, and `par_hash` are not registered by this profile; registration ownership rests with the upstream delegation-chain specification work (`draft-asor-wimse-agent-delegation-chain-04` and its companion claim-registration draft [I-D.niyikiza-oauth-attenuating-agent-tokens], pending final confirmation against upstream mapping tables).
 
 # 8. References
 
@@ -367,19 +378,20 @@ Claims `del_depth`, `del_max_depth`, and `par_hash` are not registered by this p
 * **[I-D.molas-agent-principal-refs]** Molas, M., "Chain-Scoped Principal References for Delegated Agent Workloads", Work in Progress, draft-molas-agent-principal-refs.
 * **[I-D.tanase-ain-authoritative-resolution]** Tanase, E., "AIN Authoritative Resolution", Work in Progress, draft-tanase-ain-authoritative-resolution-01.
 * **[I-D.asor-wimse-agent-delegation-chain]** Asor, R., "WIMSE Agent Delegation Chain", Work in Progress, draft-asor-wimse-agent-delegation-chain-04.
+* **[I-D.niyikiza-oauth-attenuating-agent-tokens]** Niyikiza, et al., "Attenuating Agent Tokens for OAuth 2.0", Work in Progress, draft-niyikiza-oauth-attenuating-agent-tokens.
 * **[I-D.gilda-audit-agent-audit-record]** Gilda, et al., "Agent Audit Record Format", Work in Progress, draft-gilda-audit-agent-audit-record.
 * **[EMILIA]** Schrock, I., "EMILIA Protocol: Execution Management, Idempotency, and Lifecycle Interoperability for Agents", Work in Progress, 2026.
 
 # Appendix A. Changes from -00 to -01
 
 * Defined `WIMSE-Delegation-Chain` wire format (Section 2.3): strict UTF-8 JSON array encoded as unpadded `base64url`, byte-for-byte leaf equality with `Authorization: DPoP`, relay forwarding vs. redelegating issuer append rule, duplicate/malformed header rejection (400), fixed 16 KB limit (431), and first-failure-wins validation order.
-* Unified Section 2.2 claim mapping with `draft-asor-wimse-agent-delegation-chain-04`: `sub`, `client_id`, `par_hash` (unpadded `base64url(SHA-256(ASCII(JWS Signing Input)))`), strict uniform `del_depth < del_max_depth` (`del_max_depth >= 1`), and profile extension `allow_redelegation` (default `false`).
+* Unified Section 2.2 claim mapping with `draft-asor-wimse-agent-delegation-chain-04`: `sub`, `client_id`, `par_hash` (unpadded `base64url(SHA-256(ASCII(JWS Signing Input)))`), `del_max_depth` defined as maximum chain length with remaining child hops `del_max_depth - del_depth - 1` and strict `del_depth < del_max_depth`, plus profile extension `allow_redelegation` (default `false`).
 * Replaced `authorization_details` prose with a closed constraint registry (`path_prefix`, `max_amount`, `allowed_resources`) and deterministic set/normalization rules (Section 3.2).
-* Replaced the single-key lifecycle with a dual-record single-use model (`jti` grant redemption + `(sub, action_id)` action idempotency + `(sub, request_id)` uniqueness + `op_fingerprint` using RFC 3986 normalization and RFC 8785 JCS), required original `jti` match for `COMMITTED` recovery (`POS-03`), specified `ABORTED` re-arming with a new `request_id` and fresh `jti`, and locked the `409` vs. `503` + `Retry-After` boundary (Section 3.4).
+* Replaced the single-key lifecycle with a dual-record single-use model (`jti` grant redemption + `(sub, action_id)` action idempotency + `(sub, request_id)` uniqueness + `op_fingerprint` with origin, pinned query canonicalization, test vectors, RFC 3986 normalization, and RFC 8785 JCS), specified `COMMITTED` / `ABORTED` retention requirements, required original `jti` match for `COMMITTED` recovery (`POS-03`), specified `ABORTED` re-arming with a new `request_id` and fresh `jti`, and locked the `409` vs. `503` + `Retry-After` boundary (Section 3.4).
 * Tightened Section 3.5 freshness: clamped `age = max(0, current_time - iat)`, `clock_skew_secs` on `exp`, `min(exp, iat + max_status_age)`, `status_unknown` for future `iat`/malformed data, and `revocation_unreachable` precedence over `revocation_stale`.
 * Expanded Section 3.6 into a one-row-per-reason-code error mapping table with unambiguous `outcome_class` values and uniform `WWW-Authenticate: DPoP` challenges across all 401 responses (including `revoked`).
-* Clarified Section 5.2.1 harness ownership of `receiver_observation` verdicts, updated Section 7 to name the WIMSE Working Group change controller, register `wimse` under `urn:ietf:params:` with `error:` component, and note upstream ownership of `del_depth`, `del_max_depth`, and `par_hash`.
-* Added `[RFC3986]`, `[RFC8785]`, and `[RFC9457]` to Normative References (Section 8.1) and corrected `[RFC9728]` to Jones, Hunt, and Parecki, April 2025.
+* Clarified Section 5.2.1 harness ownership of `receiver_observation` verdicts, updated Section 7 to mark registrations as pending, register `wimse` under `urn:ietf:params:` with `error:` component, and cite `[I-D.niyikiza-oauth-attenuating-agent-tokens]` alongside `-04`.
+* Added `[RFC3986]`, `[RFC8785]`, and `[RFC9457]` to Normative References (Section 8.1), `[I-D.niyikiza-oauth-attenuating-agent-tokens]` to Informative References (Section 8.2), and corrected `[RFC9728]` to Jones, Hunt, and Parecki, April 2025.
 * Moved the ASIN-HHC non-WIMSE worked example (`NEG-14`) and its 3 documented residual schema errors out of the normative matrix into informative Appendix C.
 
 # Appendix B. Implementation Status
