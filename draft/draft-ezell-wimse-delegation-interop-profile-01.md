@@ -198,7 +198,13 @@ To ensure objective verification and prevent ambiguous assertions, the receiver 
   * `supported`: Zero attributable arrivals across all in-scope paths through `observation_deadline_unix` with `coverage_complete: true`.
   * `unverified`: Zero observed arrivals on covered paths, but coverage is incomplete (one or more in-scope paths omitted, missing deadline, or unobserved before the deadline). Partial coverage MUST NOT be reported or upgraded to `supported`.
 
-**Non-WIMSE Gap Mapping Note (ASIN-HHC Caveat):** ASIN-HHC is not a WIMSE implementation and claims no WIMSE conformance or interoperability. Until receiver-side fields (path-level completeness, receiver-side denial time and reason vocabulary, observation deadline, and arrival-log completeness) are supplied by the receiver itself, ASIN-HHC hash-chained ledger evidence is graded `unverified` for `receiver_observation` purposes.
+**Non-WIMSE Gap Mapping Note (ASIN-HHC Caveat, NEG-14):** ASIN-HHC is not a WIMSE implementation and claims no WIMSE conformance or interoperability. In the worked example `NEG-14` (QUEST-004 claim #2 settlement, ASIN-HHC ledger seq 807), the mapped `receiver_observation` sub-schema validates with 0 errors (`protected_receiver_id`, `coverage_complete: false`, `non_wimse_source: true`, `arrivals_observed_count: 1`, `unsuppliable_fields: [denied_at_unix, reason_code, observation_deadline_unix, arrival_log_digest]`) and grades honestly as `unverified` (not `refuted`, and not `supported` due to incomplete path coverage `observed_paths [direct]` vs. `required_paths [direct, retry]`). Three residual full-fixture schema errors remain intentionally documented rather than suppressed or backfilled because the source system is non-WIMSE:
+
+* `grant_chain` (`minItems: 1`): No WIMSE grant chain exists in the source system.
+* `trust_anchors.max_status_age_secs` (`null`): No revocation status artifacts exist in the source system.
+* `trust_anchors.clock_skew_secs` (`null`): No token validity windows exist in the source system.
+
+Note on `arrival_log_digest`: in `NEG-14`, the field retains the sender-side ledger digest labeled wrong-vantage and is counted in `unsuppliable_fields` for grading because a receiver-vantage arrival log digest does not exist in the record.
 
 | Case ID | Condition | Outcome | Reason Code | HTTP |
 | :--- | :--- | :--- | :--- | :--- |
@@ -218,6 +224,7 @@ To ensure objective verification and prevent ambiguous assertions, the receiver 
 | NEG-11 | Revoked token in chain (root, intermediate, or refreshed leaf) | DENY | `revoked` | 401 |
 | NEG-12 | Stale status (`age >= max_status_age`, e.g., 300s vs 300s limit), unreachable endpoint, or status list conflict / unmapped value | FAIL-CLOSED | `revocation_stale` / `status_unknown` | 503 |
 | NEG-13 | Unenforceable aggregate constraint (e.g., `max_subtree`) at an offline/stateless PEP | FAIL-CLOSED | `unenforceable_constraint` | 503 |
+| NEG-14 | Non-WIMSE receiver observation worked example (ASIN-HHC ledger seq 807; `coverage_complete: false`, `non_wimse_source: true`, 3 documented residual full-fixture errors outside `receiver_observation`) | UNVERIFIED | `unverified` (non-WIMSE gap) | N/A |
 
 # 6. Security Considerations
 
@@ -269,6 +276,7 @@ This document makes no requests of IANA.
 * Updated Section 5.2 conformance rows for `NEG-08a` (initial `revocation_unreachable` reason when `endpoint_reachable` is false on a 400s cache refresh) and `NEG-10c` (including `503` alongside `409` while unresolved, keeping `403` for confirmed pre-dispatch non-execution), and clarified receiver-observation attribution edge cases (`C1` vs `C2` and unattributed first records).
 * Refreshed Informative References with current WIMSE working group and related individual draft revisions.
 * Spelled out `Ezell Applied Intelligence` in full in the document header.
+* Assigned `NEG-14` to the ASIN-HHC non-WIMSE worked example (QUEST-004 claim #2 settlement, ledger seq 807), documenting its clean `receiver_observation` validation (`unverified` grade) and three intentional residual full-fixture schema errors (`grant_chain`, `trust_anchors.max_status_age_secs`, `trust_anchors.clock_skew_secs`).
 
 # Appendix B. Implementation Status
 
