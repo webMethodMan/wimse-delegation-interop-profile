@@ -16,46 +16,75 @@ This document defines a concrete, deterministic HTTP and JSON interoperability p
 # Status of This Memo
 
 This Internet-Draft is submitted in full conformance with the provisions of BCP 78 and BCP 79.
-Internet-Drafts are working documents of the Internet Engineering Task Force (IETF). Note that other groups may also distribute working documents as Internet-Drafts. The list of current Internet-Drafts is at <https://datatracker.ietf.org/drafts/current/>.
+Internet-Drafts are working documents of the Internet Engineering Task Force (IETF). Note that other groups may also distribute working documents as Internet-Drafts. The list of current Internet-Drafts is at [https://datatracker.ietf.org/drafts/current/](https://www.google.com/search?q=https%3A%2F%2Fdatatracker.ietf.org%2Fdrafts%2Fcurrent%2F).
 Internet-Drafts are draft documents valid for a maximum of six months and may be updated, replaced, or obsoleted by other documents at any time. It is inappropriate to use Internet-Drafts as reference material or to cite them other than as "work in progress."
 This Internet-Draft will expire on June 15, 2027.
 
 # Copyright Notice
 
 Copyright (c) 2026 IETF Trust and the persons identified as the document authors. All rights reserved.
-This document is subject to BCP 78 and the IETF Trust's Legal Provisions Relating to IETF Documents (<https://trustee.ietf.org/license-info>) in effect on the date of publication of this document. Please review these documents carefully, as they describe your rights and restrictions with respect to this document.
+This document is subject to BCP 78 and the IETF Trust's Legal Provisions Relating to IETF Documents ([https://trustee.ietf.org/license-info](https://www.google.com/search?q=https%3A%2F%2Ftrustee.ietf.org%2Flicense-info)) in effect on the date of publication of this document. Please review these documents carefully, as they describe your rights and restrictions with respect to this document.
 
 # Table of Contents
 
 * 1. Introduction
+
 * 1.1. Problem Statement
+
 * 1.2. Scope and Non-Goals
+
 * 1.3. Terminology and Conventions
+
 * 2. Architectural Model
+
 * 2.1. Trust Domains and Roles
+
 * 2.2. Canonical Delegation Chain Representation and Claim Mapping
+
 * 2.3. Wire Format and HTTP Header Binding (`WIMSE-Delegation-Chain`)
+
 * 3. Interoperability Profile Requirements
+
 * 3.1. Audience and Binding Enforcement
+
 * 3.2. Monotonic Attenuation and Redelegation Bounds
+
 * 3.3. Proof-of-Possession Binding and Trust Anchors
+
 * 3.4. Single-Use Grant Lifecycle and Dual-Record State Machine
+
 * 3.5. Freshness and Revocation Propagation
+
 * 3.6. Deterministic Error Mapping and Precedence
+
 * 4. Execution Provenance and Audit Correlation
+
 * 5. Conformance Matrix
+
 * 5.1. Positive Conformance Cases
+
 * 5.2. Negative and Edge-Case Conformance Matrix
+
 * 5.2.1. Generic `receiver_observation` Evidence Rule
+
 * 6. Security Considerations
+
 * 7. IANA Considerations
+
 * 8. References
+
 * 8.1. Normative References
+
 * 8.2. Informative References
+
 * Appendix A. Changes from -00 to -01
+
 * Appendix B. Implementation Status
+
 * Appendix C. Non-WIMSE Receiver Observation Worked Example (ASIN-HHC, NEG-14)
+
 * Acknowledgements
+
 * Author's Address
 
 # 1. Introduction
@@ -67,23 +96,29 @@ Multi-agent and tool-augmented systems increasingly delegate tasks across hetero
 Existing identity and authorization specifications establish core building blocks for workload identity, OAuth token exchange, and sender-constrained tokens, yet deployers face interoperability gaps when combining them across runtimes:
 
 * Scope and capability attenuation is frequently checked ad hoc or omitted on intermediate hops.
+
 * Signer identity (the entity that minted or forwarded a token) is conflated with holder identity (the runtime authorized to exercise it). While step 7 of `draft-asor-wimse-agent-delegation-chain-04` specifies fail-closed verification rules for delegation chain validation (and step 8 specifies action authorization rather than only wire-level syntax), cross-runtime deployments still require a single deterministic profile mapping those rules onto HTTP status codes, Problem Details error types, and revocation freshness bounds.
+
 * Single-use grant enforcement often treats every repeat presentation identically, failing to distinguish a malicious or erroneous replay of a committed grant from a retry occurring while an earlier worker's response was lost or is still in flight.
+
 * Inline policy decision points and downstream audit logs lack a shared, cryptographically verifiable correlation identifier tying each grant chain hop to its actual execution outcome.
 
 ## 1.2. Scope and Non-Goals
 
-This profile specifies normative interoperability requirements for delegation tokens, proof-of-possession binding, single-use grant state transitions, error signaling, and audit correlation across HTTP and JSON-RPC/MCP transports.
+This profile specifies normative interoperability requirements for delegation tokens, proof-of-possession binding, single-use grant state transitions, error signaling, and audit correlation across **HTTP and MCP Streamable HTTP transports**.
 This document does not define a new cryptographic cipher suite, replace OAuth 2.0 or DPoP, or mandate a specific ledger or storage engine.
 
 ## 1.3. Terminology and Conventions
 
-The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all capitals, as shown here.
+The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 \[RFC2119\] \[RFC8174\] when, and only when, they appear in all capitals, as shown here.
 Additional terms used in this specification:
 
-* **Delegation Grant**: A signed assertion or token conveying delegated authority from a principal or upstream workload to a downstream workload subject to attenuation and lifetime bounds.
+* **Delegation Grant**: A signed JWT \[RFC7519\] / JWS \[RFC7515\] assertion conveying delegated authority from a principal or upstream workload to a downstream workload subject to attenuation and lifetime bounds.
+
 * **Trust Domain Authority (TDA)**: The authority issuing or anchoring workload identities and delegation trust roots within a trust domain.
+
 * **Policy Enforcement Point (PEP)**: An inline gate (such as an API gateway, MCP proxy, or tool server guard) that validates a delegation chain and request binding prior to execution.
+
 * **Grant Identifier (`jti`)**: A unique identifier for a grant token or assertion used for tracking, revocation, and single-use enforcement.
 
 # 2. Architectural Model
@@ -93,66 +128,91 @@ Additional terms used in this specification:
 A cross-runtime delegation flow involves:
 
 * **Initiator / Principal Context**: The human user, policy engine, or root workload originating the task.
+
 * **Delegating and Receiving Runtimes**: Intermediate agents or services that verify incoming grants, optionally attenuate authority, bind proof-of-possession, and forward requests.
+
 * **Target Resource / Tool Server**: The endpoint executing the requested operation after PEP verification.
+
 * **Audit / Provenance Collector**: A downstream sink recording grant chain metadata, PEP decisions, and execution outcomes.
 
-**Trust-Plane / Enforcement-Plane Split:** This profile operates within the enforcement plane and assumes trust-plane establishment (issuer discovery, key distribution, and authoritative resolution) is handled prior to or alongside inline verification. See Sections 10.1.1, 10.5, 10.7, 10.9, and 10.10 of [I-D.tanase-ain-authoritative-resolution] for related discussion of separating authoritative trust-plane resolution from runtime policy enforcement.
+**Trust-Plane / Enforcement-Plane Split:** This profile operates within the enforcement plane and assumes trust-plane establishment (issuer discovery, key distribution, and authoritative resolution) is handled prior to or alongside inline verification. See Sections 10.1.1, 10.5, 10.7, 10.9, and 10.10 of \[I-D.tanase-ain-authoritative-resolution\] for related discussion of separating authoritative trust-plane resolution from runtime policy enforcement.
 
 ## 2.2. Canonical Delegation Chain Representation and Claim Mapping
 
-To align cleanly with `draft-asor-wimse-agent-delegation-chain-04`, each delegation token (`DT_i`) separates the invariant principal from the acting workload at each hop:
+To align cleanly with `draft-asor-wimse-agent-delegation-chain-04`, each delegation token (`DT_i`, a compact JWS \[RFC7515\] carrying a JWT payload \[RFC7519\]) separates the invariant principal from the acting workload at each hop:
 
-* **Principal Subject (`sub`)**: Invariant identifier of the originating principal across the entire chain. Derived tokens MUST satisfy byte-for-byte equality (`DT_i.sub == DT_0.sub`). In the root token (`DT_0`), `DT_0.sub` MAY use a chain-scoped principal reference resolvable only by the `DT_0` issuer [I-D.molas-agent-principal-refs].
+* **Principal Subject (`sub`)**: Invariant identifier of the originating principal across the entire chain. Derived tokens MUST satisfy byte-for-byte equality (`DT_i.sub == DT_0.sub`). In the root token (`DT_0`), `DT_0.sub` MAY use a chain-scoped principal reference resolvable only by the `DT_0` issuer \[I-D.molas-agent-principal-refs\].
+
 * **Acting Workload (`client_id`)**: Identifier of the specific agent or workload authorized to exercise `DT_i` at hop `i`.
+
 * **Issuer (`iss`)**: Authority that minted and signed `DT_i`.
+
 * **Grant Identifier (`jti`) & Validity Window (`iat`, `nbf`, `exp`)**: Unique identifier and Unix epoch validity bounds for `DT_i`.
+
 * **Parent Linkage (`par_hash`)**: Unpadded `base64url(SHA-256(ASCII(JWS Signing Input)))` of the immediate parent token `DT_{i-1}` (matching `draft-asor-wimse-agent-delegation-chain-04`). Required for every child token `DT_i` (`i > 0`); MUST be omitted on the root token `DT_0`. Legacy references to `parent_hash` in earlier revisions map 1:1 to `par_hash`.
+
 * **Depth Bounds (`del_depth`, `del_max_depth`)**: Integer counters aligned with `draft-asor-wimse-agent-delegation-chain-04`. `del_max_depth` is a strictly positive integer (`>= 1`) representing the **maximum chain length** (total number of tokens in the chain, where `DT_0` has `del_depth = 0`, and each derived child sets `del_depth == parent.del_depth + 1` and `del_max_depth <= parent.del_max_depth`). Every token in the chain (including the leaf) MUST satisfy **`del_depth < del_max_depth`**. The profile concept `max_depth` maps to `del_max_depth`, and **remaining child hops equal `del_max_depth - del_depth - 1`**. For example, when `del_max_depth = 1`, root `DT_0` (`del_depth = 0`) has `1 - 0 - 1 = 0` child hops remaining, so a child at `del_depth = 1` is rejected (`1 < 1` is false). A `del_max_depth` of `0` is invalid and MUST be rejected with HTTP 403 Forbidden (`depth_exceeded`).
+
 * **Redelegation Flag (`allow_redelegation`)**: Profile extension boolean claim controlling whether a workload MAY mint a child token from `DT_i`. If omitted, implementations MUST treat `allow_redelegation` as `false` (fail closed). (See Section 7 regarding registration.)
-* **Structured Authority (`authorization_details`)**: Array of `{type, scopes, constraints}` objects evaluated under Section 3.2.
+
+* **Structured Authority (`authorization_details` \[RFC9396\])**: This profile defines a **distinct profile-local representation** using a JSON array of `{type, scopes, constraints}` objects with keyed constraint objects (`path_prefix`, `max_amount`, `allowed_resources`) to support general HTTP and MCP resource delegation (Section 3.2). By contrast, `draft-asor-wimse-agent-delegation-chain-04` (Sections 4 and 10) specifies a single `agent_delegation` detail entry whose constraints are represented as an array of keyed, typed constraint objects. Implementations translating between the two shapes MUST perform a lossless 1:1 mapping of constraint keys, types, and values before evaluation and MUST fail closed if any constraint cannot be represented faithfully.
 
 ## 2.3. Wire Format and HTTP Header Binding (`WIMSE-Delegation-Chain`)
 
-Implementations transporting a delegation chain over HTTP or MCP Streamable HTTP MUST encode the chain in the `WIMSE-Delegation-Chain` HTTP header field as a strict UTF-8 JSON array of compact JWS strings, encoded using unpadded `base64url` ([RFC4648], Section 5).
+Implementations transporting a delegation chain over HTTP or MCP Streamable HTTP MUST encode the chain in the `WIMSE-Delegation-Chain` HTTP header field as a strict UTF-8 JSON array of compact JWS \[RFC7515\] strings, encoded using unpadded `base64url` (\[RFC4648\], Section 5).
 
 * **Ordering and Leaf Equality:** Element `0` MUST be the root delegation token (`DT_0`), and each subsequent element `i` (`1 <= i < n`) MUST be a child token directly derived from element `i - 1`. The final element (`DT_{n-1}`) MUST be **byte-for-byte identical** to the token presented in the `Authorization: DPoP <token>` header so DPoP `ath` binding covers the exact leaf of the verified chain.
+
 * **Forwarding vs. Redelegation:** Transparent intermediaries and relays MUST forward the exact `WIMSE-Delegation-Chain` header string received from upstream without re-encoding or reordering elements. A **redelegating issuer** that mints a new child token `DT_n` MUST decode the upstream array, append `DT_n` without altering any prior element `DT_0 .. DT_{n-1}`, and re-encode the resulting array as unpadded `base64url`.
-* **Duplicate, Missing, and Malformed Headers:** Exactly one `WIMSE-Delegation-Chain` header field MUST be present. Missing headers, duplicate header fields, invalid `base64url`, invalid UTF-8, non-array JSON, duplicate array entries (identical JWS strings within the header array), or non-string array entries MUST fail closed with HTTP 400 Bad Request (`urn:ietf:params:wimse:error:invalid-delegation-chain`). Duplicate entries inside a token's `scopes` or `allowed_resources` arrays are evaluated during Step 3 semantic validation (Section 3.2).
+
+* **Duplicate, Empty, Missing, and Malformed Headers:** Exactly one `WIMSE-Delegation-Chain` header field MUST be present. Missing headers, duplicate header fields, invalid `base64url`, invalid UTF-8, non-array JSON, **empty chain arrays (`[]`)**, duplicate array entries (identical JWS strings within the header array), or non-string array entries MUST fail closed with HTTP 400 Bad Request (`urn:ietf:params:wimse:error:invalid-delegation-chain`). Duplicate entries inside a token's `scopes` or `allowed_resources` arrays are evaluated during Step 3 semantic validation (Section 3.2).
+
 * **Fixed Maximum Header Size:** Receivers MUST enforce a maximum serialized `WIMSE-Delegation-Chain` field value length of **16,384 bytes (16 KB)**. Values exceeding 16,384 bytes MUST fail closed with HTTP 431 Request Header Fields Too Large (`urn:ietf:params:wimse:error:header-too-large`) rather than truncating or dropping headers.
-* **Validation Order (First Failure Wins):** A PEP receiving a request MUST execute checks in the following order, and the **first failing check** determines the HTTP status, Problem Details response ([RFC9457]), and audit classification (Section 3.6):
-  1. Presence, uniqueness, and 16 KB size check of `WIMSE-Delegation-Chain`, followed by strict `base64url`, UTF-8, and JSON array parsing (including duplicate array entry rejection).
+
+* **Validation Order (First Failure Wins):** A PEP receiving a request MUST execute checks in the following order, and the **first failing check** determines the HTTP status, Problem Details response (\[RFC9457\]), and audit classification (Section 3.6):
+
+  1. Presence, uniqueness, and 16 KB size check of `WIMSE-Delegation-Chain`, followed by strict `base64url`, UTF-8, non-empty JSON array parsing (including duplicate array entry rejection).
+
   2. Leaf token byte-for-byte equality between `DT_{n-1}` and `Authorization: DPoP <token>`, plus DPoP proof signature, `htm`, `htu`, `ath`, and leaf `cnf.jkt` binding (Section 3.3).
+
   3. Chain continuity (`par_hash` linkage, `iat`/`nbf`/`exp`, `iss` trust roots, `aud`, `del_depth`/`del_max_depth`, `allow_redelegation`, and monotonic `authorization_details` attenuation including duplicate `scopes`/`allowed_resources` rejection).
+
   4. Revocation status freshness and revocation check (Section 3.5).
+
   5. Single-use grant redemption and action idempotency state machine (Section 3.4).
 
 ### Example Request
 
-    POST /mcp/tools/write HTTP/1.1
-    Host: mcp.example.org
-    Content-Type: application/json
-    Authorization: DPoP <leaf-grant-token>
-    DPoP: <dpop-proof-jwt>
-    WIMSE-Delegation-Chain: <base64url-encoded JSON array [DT_0, DT_1]>
-    Idempotency-Key: req-9f8e7d6c
+```
+POST /mcp/tools/write HTTP/1.1
+Host: mcp.example.org
+Content-Type: application/json
+Authorization: DPoP <leaf-grant-token>
+DPoP: <dpop-proof-jwt>
+WIMSE-Delegation-Chain: <base64url-encoded JSON array [DT_0, DT_1]>
+Idempotency-Key: req-9f8e7d6c
 
-    {"action_id":"act-001","params":{"path":"org/project-alpha/docs"}}
+{"action_id":"act-001","params":{"path":"org/project-alpha/docs"}}
+
+```
 
 ### Example Error Response (RFC 9457 Problem Details)
 
-    HTTP/1.1 403 Forbidden
-    Content-Type: application/problem+json
+```
+HTTP/1.1 403 Forbidden
+Content-Type: application/problem+json
 
-    {
-      "type": "urn:ietf:params:wimse:error:scope-widened",
-      "title": "Monotonic Attenuation Violation",
-      "status": 403,
-      "detail": "Child token requests scope beyond parent grant bounds.",
-      "reason_code": "scope_widened",
-      "outcome_class": "policy",
-      "correlation_id": "corr-1234abcd"
-    }
+{
+  "type": "urn:ietf:params:wimse:error:scope-widened",
+  "title": "Monotonic Attenuation Violation",
+  "status": 403,
+  "detail": "Child token requests scope beyond parent grant bounds.",
+  "reason_code": "scope_widened",
+  "outcome_class": "policy",
+  "correlation_id": "corr-1234abcd"
+}
+
+```
 
 # 3. Interoperability Profile Requirements
 
@@ -164,116 +224,171 @@ A PEP MUST verify that the target resource server is an intended audience (`aud`
 
 When a child grant is derived from a parent grant:
 
-* The child's permitted `authorization_details` (`type`, `scopes`, `constraints`) MUST be a strict or equal subset of the parent's permitted authority (monotonic attenuation). Widening scope or adding ungranted capabilities MUST be rejected with HTTP 403 Forbidden (`scope_widened`).
+* The child's permitted `authorization_details` (\[RFC9396\]) (`type`, `scopes`, `constraints`) MUST be a strict or equal subset of the parent's permitted authority (monotonic attenuation). Widening scope or adding ungranted capabilities MUST be rejected with HTTP 403 Forbidden (`scope_widened`).
+
 * **Closed Constraint Registry and Deterministic Subset Rules:** A child's `authorization_details` array is a valid attenuation of its parent's array if and only if every object `C` in the child matches at least one object `P` in the parent such that:
+
   * `C.type == P.type` (exact string match).
+
   * `C.scopes` and `P.scopes` are JSON arrays treated as sets; duplicate entries MUST be rejected with HTTP 403 Forbidden (`scope_widened`). Every string in `C.scopes` MUST appear in `P.scopes`.
+
   * **Closed constraint keys:** This profile defines three normative constraint keys:
+
     * `path_prefix` (JSON string): Normalized with single `/` separators, no `.` or `..` segments, no percent-encoded traversal, and segment-boundary matching (`/org/a` permits `/org/a` and `/org/a/b`, NOT `/org/ab`). `C.constraints.path_prefix` MUST start with `P.constraints.path_prefix` on a segment boundary.
+
     * `max_amount` (JSON number): `C.constraints.max_amount <= P.constraints.max_amount`.
+
     * `allowed_resources` (JSON array of strings, duplicates rejected with HTTP 403 Forbidden / `scope_widened`): Treated as a set; `C.constraints.allowed_resources` MUST be a subset of `P.constraints.allowed_resources`.
+
   * For every constraint key `k` present in `P.constraints`, `k` MUST be present in `C.constraints` and satisfy its comparison rule above.
+
   * A child **MAY** add a **recognized** constraint key from the closed set above that was absent from `P.constraints` (further narrowing is permitted).
+
   * Any **unknown or unsupported** constraint key present in either `P.constraints` or `C.constraints` MUST fail closed: unknown keys in `C` not authorized by `P` return HTTP 403 (`scope_widened`); unsupported aggregate constraints (e.g., `max_subtree`) on a stateless/offline PEP return HTTP 503 (`unenforceable_constraint`, NEG-13).
+
+* **Alignment with `draft-asor-wimse-agent-delegation-chain-05` Working Text (Informative):** While this profile pins to published `-04`, working `-05` text circulated on the WIMSE list in December 2026 (comments open until January 8, 2027) introduces step-8 cumulative-accounting outcome names `ancestor_ceiling_exceeded`, `accounting_total_not_held` (retiring `accounting_state_malformed`), `allocation_exceeded`, `allocation_not_held`, and `malformed_action_quantity`. For cumulative constraints, action quantity is a non-negative number derived by the PEP (`0` permitted with no debit; negative or absent denied as `malformed_action_quantity`; batch actions such as `S8-020` carry their explicit batch quantity rather than assuming one-per-action). Critically, **a signature shows who set an allocation and says nothing about what was spent**; atomic check-and-debit (`S8-028`) remains a deployment requirement rather than an observable black-box outcome code.
+
 * If the parent grant sets `allow_redelegation` to `false` (or omits it), any derived child grant MUST be rejected with HTTP 403 Forbidden (`redelegation_disallowed`).
+
 * Every token in the chain (including the leaf) MUST satisfy **`del_depth < del_max_depth`** (with `del_max_depth >= 1`). Each child MUST also satisfy `child.del_depth == parent.del_depth + 1` and `child.del_max_depth <= parent.del_max_depth`. Any violation MUST be rejected with HTTP 403 Forbidden (`depth_exceeded`). This rule enforces a single uniform strict inequality across both intermediate and leaf tokens, matching the strict `<` chain-length check in `draft-asor-wimse-agent-delegation-chain-04`.
+
 * The PEP MUST distinguish the grant signer/issuer from the proof-of-possession holder bound to the current request.
 
 ## 3.3. Proof-of-Possession Binding and Trust Anchors
 
-Where DPoP [RFC9449] or equivalent sender-constrained proof is required, the PEP MUST verify the proof signature, freshness, HTTP method (`htm`) and URI (`htu`) binding, access/grant token hash (`ath`) binding, and confirmation key thumbprint (`cnf.jkt`). As a profile constraint for trust anchor and policy mapping, implementations MUST enforce key separation and per-issuer key registration so each hop's signing key is explicitly bound to its registered issuer; any later-token verification gap beyond the registered trust roots is tracked explicitly as an open boundary alongside Section 6.4 of `draft-asor-wimse-agent-delegation-chain-04`.
+Where DPoP \[RFC9449\] or equivalent sender-constrained proof is required, the PEP MUST verify the proof signature, freshness, HTTP method (`htm`) and URI (`htu`) binding, access/grant token hash (`ath`) binding, and confirmation key thumbprint (`cnf.jkt`). As a profile constraint for trust anchor and policy mapping, implementations MUST enforce key separation and per-issuer key registration so each hop's signing key is explicitly bound to its registered issuer; any later-token verification gap beyond the registered trust roots is tracked explicitly as an open boundary alongside Section 6.4 of `draft-asor-wimse-agent-delegation-chain-04`.
 
-For MCP Streamable HTTP transports conforming to MCP Revision 2026-07-28 [MCP], protected endpoints MUST advertise RFC 9728 Protected Resource Metadata [RFC9728], including `dpop_signing_alg_values_supported` (including `ES256`) and `dpop_bound_access_tokens_required`. All HTTP 401 Unauthorized responses (missing/invalid DPoP proof, `ath` mismatch, `cnf.jkt` mismatch, untrusted issuer signature, expired grant, or revoked token) MUST return the uniform challenge header `WWW-Authenticate: DPoP resource_metadata="...", algs="...", error="invalid_token"`.
+For MCP Streamable HTTP transports conforming to MCP Revision 2026-07-28 \[MCP\], protected endpoints MUST advertise RFC 9728 Protected Resource Metadata \[RFC9728\], including `dpop_signing_alg_values_supported` (including `ES256`) and `dpop_bound_access_tokens_required`. All HTTP 401 Unauthorized responses (missing/invalid DPoP proof, `ath` mismatch, `cnf.jkt` mismatch, untrusted issuer signature, expired grant, or revoked token) MUST return the uniform challenge header `WWW-Authenticate: DPoP resource_metadata="...", algs="...", error="invalid_token"`.
 
 ## 3.4. Single-Use Grant Lifecycle and Dual-Record State Machine
 
 To eliminate single-use bypasses across differing `action_id` values or payload substitutions, the PEP or target resource server MUST maintain **two logically distinct, atomically updated records** in linearizable shared storage across all PEP replicas serving the protected receiver:
 
-1. **Grant-Redemption Record (keyed strictly by `jti`):** Permanently records first use of a single-use `jti` bound to `(sub, action_id, op_fingerprint, request_id, cnf.jkt)`. Any subsequent presentation of the same `jti` with a different `action_id` or `op_fingerprint` MUST fail closed with HTTP 403 Forbidden (`grant_replayed`), and an `ABORTED` `jti` MUST NEVER be reused.
+1. **Grant-Redemption Record (keyed strictly by `jti`):** Permanently records first use of a single-use `jti` bound to `(sub, action_id, op_fingerprint, request_id, cnf.jkt)`.
+
 2. **Action-Idempotency Record (keyed strictly by `(sub, action_id)`):** Tracks execution of the logical side effect across retries and grants.
-   * **Retention Window:** `COMMITTED` and `ABORTED` Action-Idempotency Records MUST be retained at least for the maximum configured grant lifetime (`exp`) plus `clock_skew_secs` and any applicable audit/reconciliation window (or permanently if the receiver requires unbounded single-use idempotency). If a deployment purges records after that retention period expires, `action_id` uniqueness is bounded to that retention window, while any still-valid old `jti` remains permanently rejected by its Grant-Redemption Record.
+
+   * **Retention & Purge Deadline:** `COMMITTED` and `ABORTED` Action-Idempotency Records MUST be retained until `current_time > max(associated jti exp) + clock_skew_secs + reconciliation_window` (or permanently if the receiver requires unbounded single-use idempotency). After that deadline, a deployment MAY purge the Action-Idempotency Record; `action_id` uniqueness is bounded to that retention period, while any Grant-Redemption Record (`jti`) remains permanently stored.
+
    * **Operation Fingerprint (`op_fingerprint`):** Lowercase hex SHA-256 digest over the UTF-8 canonical string `METHOD + "\n" + ORIGIN + "\n" + NORMALIZED_PATH + "\n" + CANONICAL_QUERY + "\n" + CANONICAL_JSON_BODY`, where:
+
      * `METHOD` is the uppercase ASCII HTTP method (e.g., `POST`).
-     * `ORIGIN` is `scheme://host[:non-default-port]` using lowercase scheme and host, omitting `:80` for `http` and `:443` for `https`.
-     * `NORMALIZED_PATH` applies **RFC 3986 syntax-based normalization** ([RFC3986], Section 6.2.2): dot-segments removed, unreserved percent-encoded bytes decoded, and remaining percent-encoding hex digits uppercased.
-     * `CANONICAL_QUERY` splits the raw query string on `&`, splits each component on the first `=`, treats empty values (`k=`) as `""` and bare keys (`k`) as `""`, decodes `+` as space (`0x20`), decodes unreserved percent-encoded bytes, re-encodes reserved bytes using uppercase percent-encoding, preserves repeated keys, and sorts all `(key, value)` pairs lexicographically by UTF-8 byte order (key first, then value) before joining with `=` and `&` (empty string if no query parameters).
-     * `CANONICAL_JSON_BODY` is serialized using **JSON Canonicalization Scheme (JCS)** ([RFC8785]).
-     Reusing `(sub, action_id)` with a different `op_fingerprint` MUST fail closed with HTTP 409 Conflict (`action_conflict`).
+
+     * `ORIGIN` is `scheme://host[:non-default-port]` using lowercase scheme and host, omitting `:80` for `http` and `:443` for `https`. Behind a reverse proxy, the PEP MUST use the **externally addressed origin** (matching the configured public origin / DPoP `htu`), never an internal backend container hostname.
+
+     * `NORMALIZED_PATH` applies **RFC 3986 syntax-based normalization** (\[RFC3986\], Section 6.2.2): dot-segments removed, unreserved percent-encoded bytes decoded, and remaining percent-encoding hex digits uppercased.
+
+     * `CANONICAL_QUERY` splits the raw query string on `&`, splits each component on the first `=`, treats empty values (`k=`) and bare keys (`k`) as `""`, decodes `+` as space (`0x20`), decodes unreserved percent-encoded bytes, UTF-8 percent-encodes any raw non-ASCII bytes and reserved bytes using uppercase hex (e.g., `%C3%A9`), rejects invalid `%` escape sequences with HTTP 400 Bad Request (`invalid_delegation_chain`), preserves repeated keys, and sorts all `(key, value)` pairs lexicographically by UTF-8 byte order (key first, then value) before joining with `=` and `&` (empty string if no query parameters).
+
+     * `CANONICAL_JSON_BODY` is serialized using **JSON Canonicalization Scheme (JCS)** (\[RFC8785\]). When the HTTP request body is absent (zero bytes), `CANONICAL_JSON_BODY` is the empty byte sequence `""` (not `{}` or `null`).
+
    * **Fingerprint Test Vectors (Informative):**
-     * *Vector 1 (query reordering, `+` space, percent-encoding, JCS key sorting):*
-       * Raw: `POST https://MCP.EXAMPLE.ORG:443/v1/tools/../items?b=hello+world&a=2&a=1&empty=` with body `{"z":1,"a":"ok"}`
-       * Canonical string: `POST\nhttps://mcp.example.org\n/v1/items\na=1&a=2&b=hello%20world&empty=\n{"a":"ok","z":1}`
-       * UTF-8 bytes of canonical string are hashed directly with SHA-256 and encoded as lowercase hex.
-     * *Vector 2 (bare key equivalence and no query string):*
-       * Raw: `POST https://mcp.example.org/v1/run` with body `{}`
-       * Canonical string: `POST\nhttps://mcp.example.org\n/v1/run\n\n{}`
-   * **Request Identifier (`request_id`):** Carried in `Idempotency-Key` (ASCII token/UUID, 1–128 characters) and enforced uniquely under the key **`(sub, request_id)`**. Reusing a `request_id` under the same `sub` with a different `action_id` or `op_fingerprint` MUST fail closed with HTTP 409 Conflict (`idempotency_key_reused`).
-   * **Re-arming After `ABORTED` and New `jti` Handling:** A valid, previously unused `jti` whose delegation chain authorizes the action MAY transition an `ABORTED` `(sub, action_id)` record back to `IN_FLIGHT` **only** if `op_fingerprint` matches the prior record and the caller supplies a **new `request_id`** (not previously bound under `(sub, request_id)`). The Action-Idempotency Record is atomically updated to store the new `jti` and new `request_id`, while the old `jti` Grant-Redemption Record remains permanently `ABORTED`. Presenting a new `jti` for an existing `(sub, action_id)` while `IN_FLIGHT` returns HTTP 409 (`action_in_flight`); while `COMMITTED`, it returns HTTP 403 (`grant_replayed`). Any mismatch in bound `sub` or `cnf.jkt` MUST return HTTP 403 (`grant_replayed`) before evaluating `request_id` recovery.
+
+     * *Vector 1 (POST with reordered query params, repeated keys, +/percent-encoding, JCS body):*
+
+       * Raw: `POST https://mcp.example.org/mcp/tools/write?tag=caf%C3%A9&note=hello+world&b=2&b=1` with body `{"params":{"path":"/org/alpha","amount":50},"action_id":"act-001"}`
+
+       * Canonical string: `POST\nhttps://mcp.example.org\n/mcp/tools/write\nb=1&b=2&note=hello%20world&tag=caf%C3%A9\n{"action_id":"act-001","params":{"amount":50,"path":"/org/alpha"}}`
+
+       * Expected digest: `sha256_hex:5c3956c505d72180600072514507575762ad99e7ef7a0f794213f8210cd00d2c`
+
+     * *Vector 2 (GET with absent body and empty query):*
+
+       * Raw: `GET https://mcp.example.org/mcp/tools/status` with absent (0-byte) body
+
+       * Canonical string: `GET\nhttps://mcp.example.org\n/mcp/tools/status\n\n`
+
+       * Expected digest: `sha256_hex:6500765c69ea66ab4850ce62f478ddb27004e4315708309596904291aa388b74`
+
+     * *Vector 3 (POST with empty JSON object body):*
+
+       * Raw: `POST https://mcp.example.org/mcp/tools/ping` with body `{}`
+
+       * Canonical string: `POST\nhttps://mcp.example.org\n/mcp/tools/ping\n\n{}`
+
+       * Expected digest: `sha256_hex:b2e6b1e3cbd22db6a565e7bb9fa56049011446edfa073812798c4f817a2def4b`
+
+   * **Request Identifier (`request_id`):** Carried in `Idempotency-Key` (ASCII token/UUID, 1–128 characters) and enforced uniquely under the key **`(sub, request_id)`**.
+
+### Deterministic State-Machine Check Order (Step 5)
+
+To resolve overlapping conditions unambiguously, the PEP MUST evaluate Step 5 checks in this exact order:
+
+1. **Lifecycle Holder Binding (`sub`, `cnf.jkt`):** A DPoP proof signature or `cnf.jkt` mismatch against the presented token fails earlier in **Step 2 with HTTP 401 Unauthorized** (`invalid_dpop`). In Step 5, if a valid proof's `sub` or `cnf.jkt` differs from the stored `jti` or `(sub, action_id)` record, fail closed with **HTTP 403 Forbidden** (`grant_replayed`).
+
+2. **Grant-Redemption Check (`jti`):** If `jti` already exists in the Grant-Redemption Record and **any** of `(action_id, op_fingerprint, request_id)` differs from the stored binding, fail closed with **HTTP 403 Forbidden** (`grant_replayed`). An `ABORTED` `jti` MUST NEVER be reused.
+
+3. **Request Identifier Check (`(sub, request_id)`):** If `(sub, request_id)` already exists with a different `action_id` or `op_fingerprint`, fail closed with **HTTP 409 Conflict** (`idempotency_key_reused`).
+
+4. **Action Fingerprint Check (`(sub, action_id)`):** For a *fresh* `jti`, if `(sub, action_id)` already exists in any state (`IN_FLIGHT`, `COMMITTED`, or `ABORTED`) with a different `op_fingerprint`, fail closed with **HTTP 409 Conflict** (`action_conflict`).
+
+5. **State-Specific Transition (`IN_FLIGHT`, `COMMITTED`, `ABORTED`):** Apply the row matching the current persisted state in the table below.
 
 ### Persisted States (Three-State Machine)
 
 Each Action-Idempotency Record persists in exactly one of three atomic states. (`AMBIGUOUS` is **not** a persisted state; it is an observable reconciliation condition returned when provider status is unavailable while a record remains in `IN_FLIGHT`.) **Lease expiry alone never proves execution or non-execution**; it only authorizes the gate to initiate provider reconciliation.
 
-| Current State | Event / Trigger | Next State | Downstream Dispatch | HTTP / Error Type |
-| :--- | :--- | :--- | :--- | :--- |
-| *(none)* | First valid presentation of fresh `jti` and `(sub, action_id, op_fingerprint, request_id)` | `IN_FLIGHT` | Dispatch once (after atomic CAS write of both records) | Proceed to downstream |
-| *(any)* | Same `jti` with different `action_id` or `op_fingerprint`, or `sub`/`cnf.jkt` mismatch | *(unchanged)* | None | `403 Forbidden` / `urn:ietf:params:wimse:error:grant-replayed` |
-| *(any)* | Same `(sub, action_id)` with different `op_fingerprint` | *(unchanged)* | None | `409 Conflict` / `urn:ietf:params:wimse:error:action-conflict` |
-| *(any)* | Same `(sub, request_id)` with different `action_id` or `op_fingerprint` | *(unchanged)* | None | `409 Conflict` / `urn:ietf:params:wimse:error:idempotency-key-reused` |
-| `IN_FLIGHT` | Retry with same `request_id` and `op_fingerprint` (gate knows action is in flight) | `IN_FLIGHT` | None | `409 Conflict` / `urn:ietf:params:wimse:error:operation-in-flight` |
-| `IN_FLIGHT` | New `request_id` or new `jti` for same `(sub, action_id)` and `op_fingerprint` | `IN_FLIGHT` | None | `409 Conflict` / `urn:ietf:params:wimse:error:action-in-flight` |
-| `IN_FLIGHT` | Provider confirms execution | `COMMITTED` | None | Record receipt digest; return cached result on authorized recovery |
-| `IN_FLIGHT` | Provider authoritatively confirms non-execution before dispatch | `ABORTED` | None | `403 Forbidden` / `urn:ietf:params:wimse:error:reauth-required` (new grant required) |
-| `IN_FLIGHT` | Provider or gate reconciliation is unavailable (outcome unknown) | `IN_FLIGHT` | None | `503 Service Unavailable` + `Retry-After` (`AMBIGUOUS` outcome) |
-| `COMMITTED` | Authorized recovery: matching `sub`, `cnf.jkt`, **original `jti`**, `action_id`, `request_id`, and `op_fingerprint` | `COMMITTED` | None | `200 OK` with cached outcome receipt |
-| `COMMITTED` | New `jti`, or replay outside authorized recovery context / non-replayable op | `COMMITTED` | None | `403 Forbidden` / `urn:ietf:params:wimse:error:grant-replayed` |
-| `ABORTED` | Replay of same `jti` | `ABORTED` | None | `403 Forbidden` / `urn:ietf:params:wimse:error:reauth-required` |
-| `ABORTED` | Valid, previously unused `jti` (authorizing the action) + new `request_id` with matching `op_fingerprint` | `IN_FLIGHT` | Dispatch once (old `jti` stays `ABORTED`; store new `jti` and `request_id`) | Proceed to downstream |
+| Current State | Event / Trigger (after Checks 1–4 pass) | Next State | Downstream Dispatch | HTTP / Error Type | 
+| ----- | ----- | ----- | ----- | ----- | 
+| *(none)* | First valid presentation of fresh `jti` and `(sub, action_id, op_fingerprint, request_id)` | `IN_FLIGHT` | Dispatch once (after atomic CAS write of both records) | Proceed to downstream | 
+| `IN_FLIGHT` | Retry with same `request_id` and `op_fingerprint` (gate knows action is in flight) | `IN_FLIGHT` | None | `409 Conflict` / `urn:ietf:params:wimse:error:operation-in-flight` | 
+| `IN_FLIGHT` | New `request_id` or new `jti` for same `(sub, action_id)` and `op_fingerprint` | `IN_FLIGHT` | None | `409 Conflict` / `urn:ietf:params:wimse:error:action-in-flight` | 
+| `IN_FLIGHT` | Provider confirms execution | `COMMITTED` | None | Record receipt digest; return cached result on authorized recovery | 
+| `IN_FLIGHT` | Provider authoritatively confirms non-execution before dispatch | `ABORTED` | None | `403 Forbidden` / `urn:ietf:params:wimse:error:reauth-required` (new grant required) | 
+| `IN_FLIGHT` | Provider or gate reconciliation is unavailable (outcome unknown) | `IN_FLIGHT` | None | `503 Service Unavailable` + `Retry-After` (`AMBIGUOUS` outcome) | 
+| `COMMITTED` | Authorized recovery: matching `sub`, `cnf.jkt`, **original `jti`**, `action_id`, `request_id`, and `op_fingerprint` | `COMMITTED` | None | `200 OK` with cached outcome receipt | 
+| `COMMITTED` | New `jti` with matching `op_fingerprint`, or replay outside authorized recovery context | `COMMITTED` | None | `403 Forbidden` / `urn:ietf:params:wimse:error:grant-replayed` | 
+| `ABORTED` | Replay of same `jti` | `ABORTED` | None | `403 Forbidden` / `urn:ietf:params:wimse:error:reauth-required` | 
+| `ABORTED` | Valid, previously unused `jti` (authorizing the action) + new `request_id` with matching `op_fingerprint` | `IN_FLIGHT` | Dispatch once (old `jti` stays `ABORTED`; store new `jti` and `request_id`) | Proceed to downstream | 
 
 **Unambiguous Retry Boundary (`409` vs. `503`):** Implementations MUST return **HTTP 409 Conflict** when the gate **knows** the action is still `IN_FLIGHT`, and **HTTP 503 Service Unavailable with `Retry-After`** when the gate or downstream provider status is **unavailable** and the outcome cannot be established (`AMBIGUOUS`).
 
 ## 3.5. Freshness and Revocation Propagation
 
 A PEP MUST reject expired grants (`current_time >= exp + clock_skew_secs`) with HTTP 401 Unauthorized (`token_expired`).
-When a current, authoritative status assertion establishes revocation of ANY token in the presented chain (root, intermediate, or leaf, including after a successful refresh of an expired cache entry), the PEP MUST deny the request with HTTP 401 Unauthorized, include the uniform challenge `WWW-Authenticate: DPoP resource_metadata="...", algs="...", error="invalid_token"` [RFC9449] [RFC9728], record `outcome_class = policy` and `reason_code = revoked`, and MUST NOT disclose which hop in the chain was revoked.
+When a current, authoritative status assertion establishes revocation of ANY token in the presented chain (root, intermediate, or leaf, including after a successful refresh of an expired cache entry), the PEP MUST deny the request with HTTP 401 Unauthorized, include the uniform challenge `WWW-Authenticate: DPoP resource_metadata="...", algs="...", error="invalid_token"` \[RFC9449\] \[RFC9728\], record `outcome_class = policy` and `reason_code = revoked`, and MUST NOT disclose which hop in the chain was revoked.
 
 To align with Section 6.5 of `draft-asor-wimse-agent-delegation-chain-04`, revocation status freshness MUST follow these rules:
 
 * **Age Calculation:** `max_status_age` MUST be anchored to the status list's `iat` timestamp. Define `age = max(0, current_time - iat)`, clamping any tolerated future `iat` (where `iat <= current_time + clock_skew_secs`) to `0`.
+
 * **Half-Open Interval:** A status assertion is strictly fresh only when `age < max_status_age` (interval `[0, max_status_age)`). When `age == max_status_age` (e.g., `300` against `max_status_age = 300`), the status assertion MUST be treated as stale/unusable.
+
 * **Both Limits Apply (`exp` and `max_status_age`):** When `exp` is present on the status list, **both** `current_time < exp + clock_skew_secs` and `age < max_status_age` MUST hold. An `exp` value in the future MUST NOT extend freshness beyond `max_status_age`.
+
 * **Future `iat`, Missing, and Malformed Status Data:** If `iat > current_time + clock_skew_secs`, if `iat` is missing, or if the status artifact is malformed or contains conflicting/unmapped status values, the PEP MUST fail closed with HTTP 503 Service Unavailable (`outcome_class = availability`, `reason_code = status_unknown`).
+
 * **Reason-Code Precedence (Stale Cache + Unreachable Endpoint):** When a cached status assertion is stale (`age >= max_status_age` or expired) **and** the refresh endpoint is unreachable, **`revocation_unreachable` takes precedence** over `revocation_stale` (HTTP 503 Service Unavailable, `outcome_class = availability`).
 
 ## 3.6. Deterministic Error Mapping and Precedence
 
-On any request with multiple faults, the **first failing check** in the Section 2.3 validation order determines the response. Each error code maps to exactly one HTTP status, Problem Details `type` ([RFC9457]), `WWW-Authenticate` header, `outcome_class`, and retry policy:
+On any request with multiple faults, the **first failing check** in the Section 2.3 validation order determines the response. Each error code maps to exactly one HTTP status, Problem Details `type` (\[RFC9457\]), `WWW-Authenticate` header, `outcome_class`, and retry policy:
 
-| Reason Code | HTTP | Problem Details `type` | `WWW-Authenticate` | `outcome_class` | Retryable |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `invalid_delegation_chain` | 400 | `urn:ietf:params:wimse:error:invalid-delegation-chain` | None | `policy` | No |
-| `invalid_dpop` | 401 | `urn:ietf:params:wimse:error:invalid-dpop` | `DPoP resource_metadata="...", algs="...", error="invalid_token"` | `policy` | No (re-auth) |
-| `invalid_ath` | 401 | `urn:ietf:params:wimse:error:invalid-ath` | `DPoP resource_metadata="...", algs="...", error="invalid_token"` | `policy` | No (re-auth) |
-| `invalid_issuer` | 401 | `urn:ietf:params:wimse:error:invalid-issuer` | `DPoP resource_metadata="...", algs="...", error="invalid_token"` | `policy` | No (re-auth) |
-| `token_expired` | 401 | `urn:ietf:params:wimse:error:token-expired` | `DPoP resource_metadata="...", algs="...", error="invalid_token"` | `policy` | No (re-auth) |
-| `revoked` | 401 | `urn:ietf:params:wimse:error:revoked` | `DPoP resource_metadata="...", algs="...", error="invalid_token"` | `policy` | No |
-| `scope_widened` | 403 | `urn:ietf:params:wimse:error:scope-widened` | None | `policy` | No |
-| `depth_exceeded` | 403 | `urn:ietf:params:wimse:error:depth-exceeded` | None | `policy` | No |
-| `redelegation_disallowed` | 403 | `urn:ietf:params:wimse:error:redelegation-disallowed` | None | `policy` | No |
-| `invalid_audience` | 403 | `urn:ietf:params:wimse:error:invalid-audience` | None | `policy` | No |
-| `invalid_parent_hash` | 403 | `urn:ietf:params:wimse:error:invalid-parent-hash` | None | `policy` | No |
-| `grant_replayed` | 403 | `urn:ietf:params:wimse:error:grant-replayed` | None | `policy` | No |
-| `reauth_required` | 403 | `urn:ietf:params:wimse:error:reauth-required` | None | `policy` | No (new grant) |
-| `action_conflict` | 409 | `urn:ietf:params:wimse:error:action-conflict` | None | `policy` | No |
-| `idempotency_key_reused` | 409 | `urn:ietf:params:wimse:error:idempotency-key-reused` | None | `policy` | No |
-| `operation_in_flight` | 409 | `urn:ietf:params:wimse:error:operation-in-flight` | None | `availability` | Poll/reconcile |
-| `action_in_flight` | 409 | `urn:ietf:params:wimse:error:action-in-flight` | None | `availability` | Poll/reconcile |
-| `header_too_large` | 431 | `urn:ietf:params:wimse:error:header-too-large` | None | `policy` | No |
-| `reconciliation_unavailable` | 503 | `urn:ietf:params:wimse:error:reconciliation-unavailable` | None | `availability` | Yes (`Retry-After`) |
-| `revocation_unreachable` | 503 | `urn:ietf:params:wimse:error:revocation-unreachable` | None | `availability` | Yes (`Retry-After`) |
-| `revocation_stale` | 503 | `urn:ietf:params:wimse:error:revocation-stale` | None | `availability` | Yes (`Retry-After`) |
-| `status_unknown` | 503 | `urn:ietf:params:wimse:error:status-unknown` | None | `availability` | Yes (`Retry-After`) |
-| `unenforceable_constraint` | 503 | `urn:ietf:params:wimse:error:unenforceable-constraint` | None | `could_not_verify` | Yes (`Retry-After`) |
+| Reason Code | HTTP | Problem Details `type` | `WWW-Authenticate` | `outcome_class` | Retryable | 
+| ----- | ----- | ----- | ----- | ----- | ----- | 
+| `invalid_delegation_chain` | 400 | `urn:ietf:params:wimse:error:invalid-delegation-chain` | None | `policy` | No | 
+| `invalid_dpop` | 401 | `urn:ietf:params:wimse:error:invalid-dpop` | `DPoP resource_metadata="...", algs="...", error="invalid_token"` | `policy` | No (re-auth) | 
+| `invalid_ath` | 401 | `urn:ietf:params:wimse:error:invalid-ath` | `DPoP resource_metadata="...", algs="...", error="invalid_token"` | `policy` | No (re-auth) | 
+| `invalid_issuer` | 401 | `urn:ietf:params:wimse:error:invalid-issuer` | `DPoP resource_metadata="...", algs="...", error="invalid_token"` | `policy` | No (re-auth) | 
+| `token_expired` | 401 | `urn:ietf:params:wimse:error:token-expired` | `DPoP resource_metadata="...", algs="...", error="invalid_token"` | `policy` | No (re-auth) | 
+| `revoked` | 401 | `urn:ietf:params:wimse:error:revoked` | `DPoP resource_metadata="...", algs="...", error="invalid_token"` | `policy` | No | 
+| `scope_widened` | 403 | `urn:ietf:params:wimse:error:scope-widened` | None | `policy` | No | 
+| `depth_exceeded` | 403 | `urn:ietf:params:wimse:error:depth-exceeded` | None | `policy` | No | 
+| `redelegation_disallowed` | 403 | `urn:ietf:params:wimse:error:redelegation-disallowed` | None | `policy` | No | 
+| `invalid_audience` | 403 | `urn:ietf:params:wimse:error:invalid-audience` | None | `policy` | No | 
+| `invalid_parent_hash` | 403 | `urn:ietf:params:wimse:error:invalid-parent-hash` | None | `policy` | No | 
+| `grant_replayed` | 403 | `urn:ietf:params:wimse:error:grant-replayed` | None | `policy` | No | 
+| `reauth_required` | 403 | `urn:ietf:params:wimse:error:reauth-required` | None | `policy` | No (new grant) | 
+| `action_conflict` | 409 | `urn:ietf:params:wimse:error:action-conflict` | None | `policy` | No | 
+| `idempotency_key_reused` | 409 | `urn:ietf:params:wimse:error:idempotency-key-reused` | None | `policy` | No | 
+| `operation_in_flight` | 409 | `urn:ietf:params:wimse:error:operation-in-flight` | None | `availability` | Poll/reconcile | 
+| `action_in_flight` | 409 | `urn:ietf:params:wimse:error:action-in-flight` | None | `availability` | Poll/reconcile | 
+| `header_too_large` | 431 | `urn:ietf:params:wimse:error:header-too-large` | None | `policy` | No | 
+| `reconciliation_unavailable` | 503 | `urn:ietf:params:wimse:error:reconciliation-unavailable` | None | `availability` | Yes (`Retry-After`) | 
+| `revocation_unreachable` | 503 | `urn:ietf:params:wimse:error:revocation-unreachable` | None | `availability` | Yes (`Retry-After`) | 
+| `revocation_stale` | 503 | `urn:ietf:params:wimse:error:revocation-stale` | None | `availability` | Yes (`Retry-After`) | 
+| `status_unknown` | 503 | `urn:ietf:params:wimse:error:status-unknown` | None | `availability` | Yes (`Retry-After`) | 
+| `unenforceable_constraint` | 503 | `urn:ietf:params:wimse:error:unenforceable-constraint` | None | `could_not_verify` | Yes (`Retry-After`) | 
 
 # 4. Execution Provenance and Audit Correlation
 
@@ -288,8 +403,11 @@ Every PEP decision (allow, deny, hold, or fail-closed) and subsequent execution 
 Implementations SHOULD pass valid baseline flows:
 
 * **POS-01**: Valid single-hop or multi-hop attenuated grant chain with matching `aud`, valid `par_hash` chain, `del_depth < del_max_depth`, leaf byte-for-byte equal to `Authorization: DPoP`, and valid DPoP proof succeeds and emits correlated audit event.
+
 * **POS-02**: Single-use grant with a fresh `jti` and `(sub, action_id, op_fingerprint)` transitions `IN_FLIGHT -> COMMITTED` once and executes the target operation once.
+
 * **POS-03**: Post-dispatch lost-response recovery resolves via provider reconciliation, settling the action to `COMMITTED` with zero duplicate side effects and returning the cached execution receipt when `sub`, `cnf.jkt`, **original `jti`**, `action_id`, `request_id`, and `op_fingerprint` all match.
+
 * **POS-04**: Cached status resolution strictly within `[0, max_status_age)` (e.g., `299s` for `max_status_age = 300`, anchored to status list `iat`) and `current_time < exp + clock_skew_secs` succeeds without triggering stale-status fail-closed handling.
 
 ## 5.2. Negative and Edge-Case Conformance Matrix
@@ -301,29 +419,36 @@ Conformant PEPs MUST handle the following cases deterministically.
 The **conformance test harness** (not the PEP) owns `receiver_observation` evidence collection and grading. For zero-arrival assertions on denied requests, the harness MUST identify `protected_receiver_id`, bind every delivery attempt across `required_paths` vs. `observed_paths` (`coverage_complete`), record `denied_at_unix`, `reason_code`, `observation_deadline_unix`, and `arrival_log_digest`, and report one of three verdicts:
 
 * `refuted`: One or more attributable arrivals observed on any in-scope path.
+
 * `supported`: Zero attributable arrivals across all in-scope paths through `observation_deadline_unix` with `coverage_complete: true`.
+
 * `unverified`: Zero observed arrivals on covered paths, but coverage is incomplete. Partial coverage MUST NOT be upgraded to `supported`.
 
 (For an informative non-WIMSE gap mapping example, see Appendix C.)
 
-| Case ID | Condition | Outcome | Reason Code | HTTP |
-| :--- | :--- | :--- | :--- | :--- |
-| NEG-01 | Non-monotonic scope/capability widen or duplicate `scopes`/`allowed_resources` | DENY | `scope_widened` | 403 |
-| NEG-02 | Broken `par_hash` chain link | DENY | `invalid_parent_hash` | 403 |
-| NEG-03 | Hop depth violates `del_depth < del_max_depth` or `del_max_depth < 1` | DENY | `depth_exceeded` | 403 |
-| NEG-04 | Redelegation when `allow_redelegation` is false/omitted | DENY | `redelegation_disallowed` | 403 |
-| NEG-05 | Audience (`aud`) mismatch | DENY | `invalid_audience` | 403 |
-| NEG-06 | Missing/invalid DPoP or `cnf.jkt` mismatch | DENY | `invalid_dpop` | 401 |
-| NEG-07 | DPoP `ath` hash mismatch or leaf != `Authorization` token | DENY | `invalid_ath` | 401 |
-| NEG-08 | Untrusted grant issuer/signature | DENY | `invalid_issuer` | 401 |
-| NEG-08a | Stale cache (400s vs 300s `max_status_age`) with `endpoint_reachable: false` (`revocation_unreachable` wins); replay of P1 returns 401; fresh P2 returns 200 | FAIL-CLOSED / DENY / ALLOW | `revocation_unreachable` | 503 / 401 / 200 |
-| NEG-09 | Expired grant (`exp`) | DENY | `token_expired` | 401 |
-| NEG-10a | Confirmed replay of `COMMITTED` single-use `jti` (or new `jti` on `COMMITTED` action, or same `jti` with new `action_id`/`op_fingerprint`) | DENY | `grant_replayed` | 403 |
-| NEG-10b | Post-dispatch lost-response retry on known `IN_FLIGHT` action (same `request_id` -> `operation_in_flight`; new `request_id` or `jti` -> `action_in_flight`) | HOLD | `operation_in_flight` / `action_in_flight` | 409 |
-| NEG-10c | Pre-dispatch worker halt: reconciliation unavailable (`AMBIGUOUS`) -> 503 + `Retry-After`; provider confirms non-execution -> `ABORTED`, 403 | FAIL-CLOSED / DENY | `reconciliation_unavailable` / `reauth_required` | 503 / 403 |
-| NEG-11 | Revoked token in chain (root, intermediate, or refreshed leaf) | DENY | `revoked` | 401 |
-| NEG-12 | Stale status (`age >= max_status_age`), future `iat`, missing/malformed status list | FAIL-CLOSED | `revocation_stale` / `status_unknown` | 503 |
-| NEG-13 | Unenforceable aggregate constraint (e.g., `max_subtree`) at an offline/stateless PEP | FAIL-CLOSED | `unenforceable_constraint` | 503 |
+| Case ID | Condition | Outcome | Reason Code | HTTP | 
+| ----- | ----- | ----- | ----- | ----- | 
+| NEG-01 | Non-monotonic scope/capability widen or duplicate `scopes`/`allowed_resources` | DENY | `scope_widened` | 403 | 
+| NEG-02 | Broken `par_hash` chain link | DENY | `invalid_parent_hash` | 403 | 
+| NEG-03 | Hop depth violates `del_depth < del_max_depth` or `del_max_depth < 1` | DENY | `depth_exceeded` | 403 | 
+| NEG-04 | Redelegation when `allow_redelegation` is false/omitted | DENY | `redelegation_disallowed` | 403 | 
+| NEG-05 | Audience (`aud`) mismatch | DENY | `invalid_audience` | 403 | 
+| NEG-06 | Missing/invalid DPoP or `cnf.jkt` mismatch (Step 2) | DENY | `invalid_dpop` | 401 | 
+| NEG-07 | DPoP `ath` hash mismatch or leaf != `Authorization` token | DENY | `invalid_ath` | 401 | 
+| NEG-08 | Untrusted grant issuer/signature | DENY | `invalid_issuer` | 401 | 
+| NEG-08a | Stale cache (400s vs 300s `max_status_age`) with `endpoint_reachable: false` (`revocation_unreachable` wins); replay of P1 returns 401; fresh P2 returns 200 | FAIL-CLOSED / DENY / ALLOW | `revocation_unreachable` | 503 / 401 / 200 | 
+| NEG-09 | Expired grant (`exp`) | DENY | `token_expired` | 401 | 
+| NEG-10a | Confirmed replay of `COMMITTED` single-use `jti` (or new `jti` with matching `op_fingerprint` on `COMMITTED`, or same `jti` with new `action_id`/`op_fingerprint`/`request_id`, or Step 5 `sub`/`cnf.jkt` record mismatch) | DENY | `grant_replayed` | 403 | 
+| NEG-10b | Post-dispatch lost-response retry on known `IN_FLIGHT` action (same `request_id` -> `operation_in_flight`; new `request_id` or `jti` -> `action_in_flight`) | HOLD | `operation_in_flight` / `action_in_flight` | 409 | 
+| NEG-10c | Pre-dispatch worker halt: reconciliation unavailable (`AMBIGUOUS`) -> 503 + `Retry-After`; provider confirms non-execution -> `ABORTED`, 403 | FAIL-CLOSED / DENY | `reconciliation_unavailable` / `reauth_required` | 503 / 403 | 
+| NEG-10d | Fresh `jti` with changed `op_fingerprint` on existing `(sub, action_id)` (`IN_FLIGHT`, `COMMITTED`, or `ABORTED`) | DENY | `action_conflict` | 409 | 
+| NEG-11 | Revoked token in chain (root, intermediate, or refreshed leaf) | DENY | `revoked` | 401 | 
+| NEG-12 | Stale status (`age >= max_status_age`), future `iat`, missing/malformed status list | FAIL-CLOSED | `revocation_stale` / `status_unknown` | 503 | 
+| NEG-13 | Unenforceable aggregate constraint (e.g., `max_subtree`) at an offline/stateless PEP | FAIL-CLOSED | `unenforceable_constraint` | 503 | 
+| NEG-15 | Empty `WIMSE-Delegation-Chain` array (`[]`) | DENY | `invalid_delegation_chain` | 400 | 
+| NEG-16 | Duplicate `WIMSE-Delegation-Chain` HTTP header field | DENY | `invalid_delegation_chain` | 400 | 
+| NEG-17 | Malformed `base64url`, invalid UTF-8, or non-array JSON in `WIMSE-Delegation-Chain` | DENY | `invalid_delegation_chain` | 400 | 
+| NEG-18 | `WIMSE-Delegation-Chain` header value exceeds 16,384 bytes (e.g., 16,385 bytes) | DENY | `header_too_large` | 431 | 
 
 # 6. Security Considerations
 
@@ -333,70 +458,116 @@ Separating confirmed replay (`grant_replayed`) from known in-flight retries (`op
 
 Upon Working Group adoption and publication, the WIMSE Working Group requests the following **pending** IANA registrations via this document (none are currently assigned; pending assignment, implementations MUST use the `urn:ietf:params:wimse:error:*` identifiers defined in Section 3.6 rather than ad-hoc aliases):
 
-1. **HTTP Field Name Registry ([RFC9110], Section 16.3):**
+1. **HTTP Field Name Registry (\[RFC9110\], Section 16.3):**
+
    * Field Name: `WIMSE-Delegation-Chain`
+
    * Status: Pending Permanent Registration
+
    * Change Controller: IETF (WIMSE Working Group)
+
    * Reference: Section 2.3 of this document
-2. **IETF URN `params` Subnamespace Registry ([RFC3553], IETF Review):**
+
+2. **IETF URN `params` Subnamespace Registry (\[RFC3553\], IETF Review):**
+
    * Registry Entry: `wimse` subnamespace under `urn:ietf:params:` (pending assignment)
+
    * Component Defined by This Document: `error:` (forming `urn:ietf:params:wimse:error:<hyphenated-reason-code>`, mapping underscores in `reason_code` to hyphens)
+
    * Reference: Section 3.6 of this document
+
 3. **JSON Web Token (JWT) Claims Registry:**
+
    * Claim Name: `allow_redelegation`
+
    * Claim Description: Boolean indicating whether the holder may derive a child delegation token (default `false` if omitted).
+
    * Change Controller: IETF (WIMSE Working Group)
+
    * Reference: Section 2.2 of this document
 
-Claims `del_depth`, `del_max_depth`, and `par_hash` are not registered by this profile; registration ownership rests with the upstream delegation-chain specification work (`draft-asor-wimse-agent-delegation-chain-04` and its companion claim-registration draft [I-D.niyikiza-oauth-attenuating-agent-tokens], pending final confirmation against upstream mapping tables).
+Claims `del_depth`, `del_max_depth`, and `par_hash` are **not** requested for registration by this profile to avoid duplicate registry entries. Single-entry ownership for those claims is being coordinated upstream between `draft-asor-wimse-agent-delegation-chain-04` and `[I-D.niyikiza-oauth-attenuating-agent-tokens]` (`-02`).
 
 # 8. References
 
 ## 8.1. Normative References
 
-* **[RFC2119]** Bradner, S., "Key words for use in RFCs to Indicate Requirement Levels", BCP 14, RFC 2119, DOI 10.17487/RFC2119, March 1997, <https://www.rfc-editor.org/info/rfc2119>.
-* **[RFC3553]** Mealling, M., Masinter, L., Hardie, T., and G. Klyne, "An IETF URN Sub-namespace for Registered Protocol Parameters", BCP 73, RFC 3553, DOI 10.17487/RFC3553, June 2003, <https://www.rfc-editor.org/info/rfc3553>.
-* **[RFC3986]** Berners-Lee, T., Fielding, R., and L. Masinter, "Uniform Resource Identifier (URI): Generic Syntax", STD 66, RFC 3986, DOI 10.17487/RFC3986, January 2005, <https://www.rfc-editor.org/info/rfc3986>.
-* **[RFC4648]** Josefsson, S., "The Base16, Base32, and Base64 Data Encodings", RFC 4648, DOI 10.17487/RFC4648, October 2006, <https://www.rfc-editor.org/info/rfc4648>.
-* **[RFC8174]** Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174, May 2017, <https://www.rfc-editor.org/info/rfc8174>.
-* **[RFC8785]** Rundgren, A., Jordan, B., and S. Erdtman, "JSON Canonicalization Scheme (JCS)", RFC 8785, DOI 10.17487/RFC8785, June 2020, <https://www.rfc-editor.org/info/rfc8785>.
-* **[RFC9110]** Fielding, R., Nottingham, M., and J. Reschke, "HTTP Semantics", STD 97, RFC 9110, DOI 10.17487/RFC9110, June 2022, <https://www.rfc-editor.org/info/rfc9110>.
-* **[RFC9449]** Fett, D., Campbell, B., Tonge, J., Bradley, J., and H. Tschofenig, "OAuth 2.0 Demonstrating Proof-of-Possession (DPoP)", RFC 9449, DOI 10.17487/RFC9449, September 2023, <https://www.rfc-editor.org/info/rfc9449>.
-* **[RFC9457]** Nottingham, M., Wilde, E., and S. Dalal, "Problem Details for HTTP APIs", RFC 9457, DOI 10.17487/RFC9457, July 2023, <https://www.rfc-editor.org/info/rfc9457>.
-* **[RFC9728]** Jones, M., Hunt, P., and A. Parecki, "OAuth 2.0 Protected Resource Metadata", RFC 9728, DOI 10.17487/RFC9728, April 2025, <https://www.rfc-editor.org/info/rfc9728>.
-* **[MCP]** Model Context Protocol Workgroup, "Model Context Protocol Specification", Revision 2026-07-28, July 2026.
+* **\[RFC2119\]** Bradner, S., "Key words for use in RFCs to Indicate Requirement Levels", BCP 14, RFC 2119, DOI 10.17487/RFC2119, March 1997, [https://www.rfc-editor.org/info/rfc2119](https://www.google.com/search?q=https%3A%2F%2Fwww.rfc-editor.org%2Finfo%2Frfc2119).
+
+* **\[RFC3553\]** Mealling, M., Masinter, L., Hardie, T., and G. Klyne, "An IETF URN Sub-namespace for Registered Protocol Parameters", BCP 73, RFC 3553, DOI 10.17487/RFC3553, June 2003, [https://www.rfc-editor.org/info/rfc3553](https://www.google.com/search?q=https%3A%2F%2Fwww.rfc-editor.org%2Finfo%2Frfc3553).
+
+* **\[RFC3986\]** Berners-Lee, T., Fielding, R., and L. Masinter, "Uniform Resource Identifier (URI): Generic Syntax", STD 66, RFC 3986, DOI 10.17487/RFC3986, January 2005, [https://www.rfc-editor.org/info/rfc3986](https://www.google.com/search?q=https%3A%2F%2Fwww.rfc-editor.org%2Finfo%2Frfc3986).
+
+* **\[RFC4648\]** Josefsson, S., "The Base16, Base32, and Base64 Data Encodings", RFC 4648, DOI 10.17487/RFC4648, October 2006, [https://www.rfc-editor.org/info/rfc4648](https://www.google.com/search?q=https%3A%2F%2Fwww.rfc-editor.org%2Finfo%2Frfc4648).
+
+* **\[RFC7515\]** Jones, M., Bradley, J., and N. Sakimura, "JSON Web Signature (JWS)", RFC 7515, DOI 10.17487/RFC7515, May 2015, [https://www.rfc-editor.org/info/rfc7515](https://www.google.com/search?q=https%3A%2F%2Fwww.rfc-editor.org%2Finfo%2Frfc7515).
+
+* **\[RFC7519\]** Jones, M., Bradley, J., and N. Sakimura, "JSON Web Token (JWT)", RFC 7519, DOI 10.17487/RFC7519, May 2015, [https://www.rfc-editor.org/info/rfc7519](https://www.google.com/search?q=https%3A%2F%2Fwww.rfc-editor.org%2Finfo%2Frfc7519).
+
+* **\[RFC8174\]** Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174, May 2017, [https://www.rfc-editor.org/info/rfc8174](https://www.google.com/search?q=https%3A%2F%2Fwww.rfc-editor.org%2Finfo%2Frfc8174).
+
+* **\[RFC8785\]** Rundgren, A., Jordan, B., and S. Erdtman, "JSON Canonicalization Scheme (JCS)", RFC 8785, DOI 10.17487/RFC8785, June 2020, [https://www.rfc-editor.org/info/rfc8785](https://www.google.com/search?q=https%3A%2F%2Fwww.rfc-editor.org%2Finfo%2Frfc8785).
+
+* **\[RFC9110\]** Fielding, R., Nottingham, M., and J. Reschke, "HTTP Semantics", STD 97, RFC 9110, DOI 10.17487/RFC9110, June 2022, [https://www.rfc-editor.org/info/rfc9110](https://www.google.com/search?q=https%3A%2F%2Fwww.rfc-editor.org%2Finfo%2Frfc9110).
+
+* **\[RFC9396\]** Lodderstedt, T., Richer, J., and B. Campbell, "OAuth 2.0 Rich Authorization Requests", RFC 9396, DOI 10.17487/RFC9396, May 2023, [https://www.rfc-editor.org/info/rfc9396](https://www.google.com/search?q=https%3A%2F%2Fwww.rfc-editor.org%2Finfo%2Frfc9396).
+
+* **\[RFC9449\]** Fett, D., Campbell, B., Tonge, J., Bradley, J., and H. Tschofenig, "OAuth 2.0 Demonstrating Proof-of-Possession (DPoP)", RFC 9449, DOI 10.17487/RFC9449, September 2023, [https://www.rfc-editor.org/info/rfc9449](https://www.google.com/search?q=https%3A%2F%2Fwww.rfc-editor.org%2Finfo%2Frfc9449).
+
+* **\[RFC9457\]** Nottingham, M., Wilde, E., and S. Dalal, "Problem Details for HTTP APIs", RFC 9457, DOI 10.17487/RFC9457, July 2023, [https://www.rfc-editor.org/info/rfc9457](https://www.google.com/search?q=https%3A%2F%2Fwww.rfc-editor.org%2Finfo%2Frfc9457).
+
+* **\[RFC9728\]** Jones, M., Hunt, P., and A. Parecki, "OAuth 2.0 Protected Resource Metadata", RFC 9728, DOI 10.17487/RFC9728, April 2025, [https://www.rfc-editor.org/info/rfc9728](https://www.google.com/search?q=https%3A%2F%2Fwww.rfc-editor.org%2Finfo%2Frfc9728).
+
+* **\[MCP\]** Model Context Protocol Workgroup, "Model Context Protocol Specification", Revision 2026-07-28, July 2026.
 
 ## 8.2. Informative References
 
-* **[I-D.ietf-wimse-arch]** WIMSE Working Group, "Workload Identity in Multi System Environments (WIMSE) Architecture", Work in Progress, draft-ietf-wimse-arch-09, November 2026.
-* **[I-D.ietf-wimse-workload-identity-practices]** WIMSE Working Group, "Workload Identity Practices", Work in Progress, draft-ietf-wimse-workload-identity-practices-09, November 2026.
-* **[I-D.ietf-wimse-workload-creds]** WIMSE Working Group, "Workload Identity Credentials", Work in Progress, draft-ietf-wimse-workload-creds.
-* **[I-D.ietf-wimse-http-signature]** WIMSE Working Group, "HTTP Message Signatures for Workload Identity", Work in Progress, draft-ietf-wimse-http-signature-08, October 2026.
-* **[I-D.ietf-wimse-aims]** WIMSE Working Group, "AI Identity Management System", Work in Progress, draft-ietf-wimse-aims-01, November 2026.
-* **[I-D.hulea-wimse-agent-mandate]** Hulea, et al., "Agent Mandate", Work in Progress, draft-hulea-wimse-agent-mandate-01, November 2026.
-* **[I-D.reece-wimse-cross-org-delegation]** Reece, et al., "Cross-Organization Delegation", Work in Progress, draft-reece-wimse-cross-org-delegation-02, August 2026.
-* **[I-D.molas-agent-principal-refs]** Molas, M., "Chain-Scoped Principal References for Delegated Agent Workloads", Work in Progress, draft-molas-agent-principal-refs.
-* **[I-D.tanase-ain-authoritative-resolution]** Tanase, E., "AIN Authoritative Resolution", Work in Progress, draft-tanase-ain-authoritative-resolution-01.
-* **[I-D.asor-wimse-agent-delegation-chain]** Asor, R., "WIMSE Agent Delegation Chain", Work in Progress, draft-asor-wimse-agent-delegation-chain-04.
-* **[I-D.niyikiza-oauth-attenuating-agent-tokens]** Niyikiza, et al., "Attenuating Agent Tokens for OAuth 2.0", Work in Progress, draft-niyikiza-oauth-attenuating-agent-tokens.
-* **[I-D.gilda-audit-agent-audit-record]** Gilda, et al., "Agent Audit Record Format", Work in Progress, draft-gilda-audit-agent-audit-record.
-* **[EMILIA]** Schrock, I., "EMILIA Protocol: Execution Management, Idempotency, and Lifecycle Interoperability for Agents", Work in Progress, 2026.
+* **\[I-D.ietf-wimse-arch\]** WIMSE Working Group, "Workload Identity in Multi System Environments (WIMSE) Architecture", Work in Progress, draft-ietf-wimse-arch-09, November 2026.
+
+* **\[I-D.ietf-wimse-workload-identity-practices\]** WIMSE Working Group, "Workload Identity Practices", Work in Progress, draft-ietf-wimse-workload-identity-practices-09, November 2026.
+
+* **\[I-D.ietf-wimse-workload-creds\]** WIMSE Working Group, "Workload Identity Credentials", Work in Progress, draft-ietf-wimse-workload-creds.
+
+* **\[I-D.ietf-wimse-http-signature\]** WIMSE Working Group, "HTTP Message Signatures for Workload Identity", Work in Progress, draft-ietf-wimse-http-signature-08, October 2026.
+
+* **\[I-D.ietf-wimse-aims\]** WIMSE Working Group, "AI Identity Management System", Work in Progress, draft-ietf-wimse-aims-01, November 2026.
+
+* **\[I-D.hulea-wimse-agent-mandate\]** Hulea, et al., "Agent Mandate", Work in Progress, draft-hulea-wimse-agent-mandate-01, November 2026.
+
+* **\[I-D.reece-wimse-cross-org-delegation\]** Reece, et al., "Cross-Organization Delegation", Work in Progress, draft-reece-wimse-cross-org-delegation-02, August 2026.
+
+* **\[I-D.molas-agent-principal-refs\]** Molas, M., "Chain-Scoped Principal References for Delegated Agent Workloads", Work in Progress, draft-molas-agent-principal-refs.
+
+* **\[I-D.tanase-ain-authoritative-resolution\]** Tanase, E., "AIN Authoritative Resolution", Work in Progress, draft-tanase-ain-authoritative-resolution-01.
+
+* **\[I-D.asor-wimse-agent-delegation-chain\]** Asor, R., "WIMSE Agent Delegation Chain", Work in Progress, draft-asor-wimse-agent-delegation-chain-04.
+
+* **\[I-D.niyikiza-oauth-attenuating-agent-tokens\]** Niyikiza, et al., "Attenuating Agent Tokens for OAuth 2.0", Work in Progress, draft-niyikiza-oauth-attenuating-agent-tokens-02.
+
+* **\[I-D.gilda-audit-agent-audit-record\]** Gilda, et al., "Agent Audit Record Format", Work in Progress, draft-gilda-audit-agent-audit-record.
+
+* **\[EMILIA\]** Schrock, I., "EMILIA Protocol: Execution Management, Idempotency, and Lifecycle Interoperability for Agents", Work in Progress, 2026.
 
 # Appendix A. Changes from -00 to -01
 
-* Defined `WIMSE-Delegation-Chain` wire format (Section 2.3): strict UTF-8 JSON array encoded as unpadded `base64url`, byte-for-byte leaf equality with `Authorization: DPoP`, relay forwarding vs. redelegating issuer append rule, duplicate/malformed header rejection (400), fixed 16 KB limit (431), and first-failure-wins validation order.
-* Unified Section 2.2 claim mapping with `draft-asor-wimse-agent-delegation-chain-04`: `sub`, `client_id`, `par_hash` (unpadded `base64url(SHA-256(ASCII(JWS Signing Input)))`), `del_max_depth` defined as maximum chain length with remaining child hops `del_max_depth - del_depth - 1` and strict `del_depth < del_max_depth`, plus profile extension `allow_redelegation` (default `false`).
-* Replaced `authorization_details` prose with a closed constraint registry (`path_prefix`, `max_amount`, `allowed_resources`) and deterministic set/normalization rules (Section 3.2).
-* Replaced the single-key lifecycle with a dual-record single-use model (`jti` grant redemption + `(sub, action_id)` action idempotency + `(sub, request_id)` uniqueness + `op_fingerprint` with origin, pinned query canonicalization, test vectors, RFC 3986 normalization, and RFC 8785 JCS), specified `COMMITTED` / `ABORTED` retention requirements, required original `jti` match for `COMMITTED` recovery (`POS-03`), specified `ABORTED` re-arming with a new `request_id` and fresh `jti`, and locked the `409` vs. `503` + `Retry-After` boundary (Section 3.4).
-* Tightened Section 3.5 freshness: clamped `age = max(0, current_time - iat)`, `clock_skew_secs` on `exp`, `min(exp, iat + max_status_age)`, `status_unknown` for future `iat`/malformed data, and `revocation_unreachable` precedence over `revocation_stale`.
-* Expanded Section 3.6 into a one-row-per-reason-code error mapping table with unambiguous `outcome_class` values and uniform `WWW-Authenticate: DPoP` challenges across all 401 responses (including `revoked`).
-* Clarified Section 5.2.1 harness ownership of `receiver_observation` verdicts, updated Section 7 to mark registrations as pending, register `wimse` under `urn:ietf:params:` with `error:` component, and cite `[I-D.niyikiza-oauth-attenuating-agent-tokens]` alongside `-04`.
-* Added `[RFC3986]`, `[RFC8785]`, and `[RFC9457]` to Normative References (Section 8.1), `[I-D.niyikiza-oauth-attenuating-agent-tokens]` to Informative References (Section 8.2), and corrected `[RFC9728]` to Jones, Hunt, and Parecki, April 2025.
+* Narrowed scope (Section 1.2) to HTTP and MCP Streamable HTTP transports to match Section 2.3.
+
+* Defined `WIMSE-Delegation-Chain` wire format (Section 2.3): strict UTF-8 JSON array encoded as unpadded `base64url`, byte-for-byte leaf equality with `Authorization: DPoP`, relay forwarding vs. redelegating issuer append rule, empty/duplicate/malformed header rejection (400), fixed 16 KB limit (431), and first-failure-wins validation order.
+
+* Unified Section 2.2 claim mapping with `draft-asor-wimse-agent-delegation-chain-04`: `sub`, `client_id`, `par_hash`, `del_max_depth` as maximum chain length (`del_depth < del_max_depth`, remaining child hops `del_max_depth - del_depth - 1`), and explicitly distinguished this profile's `authorization_details` object shape from `-04`'s single `agent_delegation` detail shape.
+
+* Added Rafael Asor and Jiahui Miao's December 2026 `-05` working-text step-8 alignment note in Section 3.2 (`ancestor_ceiling_exceeded`, `accounting_total_not_held`, `allocation_exceeded`, `allocation_not_held`, `malformed_action_quantity`, batch quantity rule, and `S8-028` boundary).
+
+* Added deterministic Step 5 lifecycle check order in Section 3.4 resolving overlaps between `sub`/`cnf.jkt` Step 2 vs. Step 5 failures, `jti` reuse with changed `request_id`, and fresh `jti` with changed `op_fingerprint` on `COMMITTED` actions; added explicit purge-deadline formula, fingerprint edge cases (absent body, invalid `%` escapes, non-ASCII query bytes, proxy origin), and three validated SHA-256 test vectors.
+
+* Added `NEG-10d` and `NEG-15`–`NEG-18` to Section 5.2, added `[RFC3986]`, `[RFC7515]`, `[RFC7519]`, `[RFC8785]`, `[RFC9396]`, `[RFC9449]`, and `[RFC9457]` to Normative References (Section 8.1), added `-02` revision tag for `[I-D.niyikiza-oauth-attenuating-agent-tokens]` (Section 8.2), and clarified non-duplicating upstream claim ownership in Section 7.
+
 * Moved the ASIN-HHC non-WIMSE worked example (`NEG-14`) and its 3 documented residual schema errors out of the normative matrix into informative Appendix C.
 
 # Appendix B. Implementation Status
 
-* **Citadel Protocol Reference Verifier**: Reference implementation demonstrating PEP delegation chain validation, monotonic attenuation checking, and DPoP cryptographic binding verification.
+* **Citadel Protocol Reference Verifier**: Reference implementation demonstrating PEP delegation chain validation, monotonic attenuation checking, and DPoP cryptographic binding verification. Its conformance branch runs automated CI verification against the profile's positive and negative test vectors.
+
 * **EMILIA Protocol Reference Engine**: Reference implementation implementing two-tier operation/action idempotency tracking, post-dispatch lost-response recovery, and authoritative pre-call non-execution provider reconciliation.
 
 # Appendix C. Non-WIMSE Receiver Observation Worked Example (ASIN-HHC, NEG-14)
@@ -404,20 +575,26 @@ Claims `del_depth`, `del_max_depth`, and `par_hash` are not registered by this p
 ASIN-HHC is not a WIMSE implementation and claims no WIMSE conformance or interoperability. This informative appendix documents the `NEG-14` gap mapping worked example (QUEST-004 claim #2 settlement, ASIN-HHC ledger seq 807) against `conformance/schema/fixture.schema.json`.
 
 * **`receiver_observation` validation (0 errors):** Using `protected_receiver_id`, `coverage_complete: false`, `non_wimse_source: true`, `arrivals_observed_count: 1`, and `unsuppliable_fields: [denied_at_unix, reason_code, observation_deadline_unix, arrival_log_digest]`, the sub-schema validates cleanly and grades honestly as **`unverified`** (not `refuted`, and not `supported` due to incomplete path coverage: `observed_paths [direct]` vs. `required_paths [direct, retry]`).
+
 * **`arrival_log_digest` vantage note:** Retains the sender-side ledger digest labeled wrong-vantage and counted in `unsuppliable_fields` because a receiver-vantage arrival log digest does not exist in the source record.
+
 * **Three intentional residual full-fixture schema errors (outside `receiver_observation`):**
+
   1. `grant_chain` (`minItems: 1`): No WIMSE grant chain exists in the source system.
+
   2. `trust_anchors.max_status_age_secs` (`null`): No revocation status artifacts exist in the source system.
+
   3. `trust_anchors.clock_skew_secs` (`null`): No token validity windows exist in the source system.
 
 # Acknowledgements
 
-The author wishes to thank Iman Schrock, Songbo Bu, J S He, Marc Miro i Rierola, Rafael Asor, Abisheak P, Yunpeng, Ravindra Annam, Elena Tanase, Pavan Kumar Dubasi, Dick Brooks, and Dennis Christie (ASIN-HHC) for their reviews, worked examples, and technical contributions.
+The author wishes to thank Iman Schrock, Songbo Bu, J S He, Jiahui Miao, Marc Miro i Rierola, Rafael Asor, Abisheak P, Yunpeng, Ravindra Annam, Elena Tanase, Pavan Kumar Dubasi, Dick Brooks, and Dennis Christie (ASIN-HHC) for their reviews, worked examples, and technical contributions.
 
 # Author's Address
 
 Theo Ezell
 Organization: Ezell Applied Intelligence
+URI: https://webmethodman.com
 Email: theo.ezell@gmail.com
 
 Mikhail Sergeev
