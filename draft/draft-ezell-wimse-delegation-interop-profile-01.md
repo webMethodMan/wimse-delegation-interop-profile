@@ -176,6 +176,8 @@ To align cleanly with `draft-asor-wimse-agent-delegation-chain-04`, each delegat
 
   * **Unsupported scope values or constraint keys:** Any unrecognized scope token or constraint key without a defined mapping MUST fail closed with HTTP 400 Bad Request (`unsupported_constraint`).
 
+  * **Accepted `authorization_details.type` Values (Native Evaluation):** A native profile PEP MUST accept only `authorization_details` entries whose `type` is explicitly supported and implemented by that PEP (for this profile baseline, `"agent_delegation"`). If a delegation token contains **any** `authorization_details` entry with a `type` whose semantics the PEP does not implement (even when parent and child `type` values match), the PEP MUST fail closed with HTTP 400 Bad Request (`unsupported_authorization_detail`) rather than falling back to string-equality attenuation.
+
 ## 2.3. Wire Format and HTTP Header Binding (`WIMSE-Delegation-Chain`)
 
 Implementations transporting a delegation chain over HTTP or MCP Streamable HTTP MUST encode the chain in the `WIMSE-Delegation-Chain` HTTP header field as a strict UTF-8 JSON array of compact JWS [RFC7515] strings, encoded using unpadded `base64url` ([RFC4648], Section 5).
@@ -484,32 +486,34 @@ The **conformance test harness** (not the PEP) owns `receiver_observation` evide
 
 | Case ID | Condition | Outcome | Reason Code | HTTP |
 | :--- | :--- | :--- | :--- | :--- |
-| NEG-01 | Non-monotonic scope/capability widen or duplicate `scopes`/`allowed_resources` | DENY | `scope_widened` | 403 |
-| NEG-02 | Broken `par_hash` chain link | DENY | `invalid_parent_hash` | 403 |
-| NEG-03 | Hop depth violates `del_depth < del_max_depth` or `del_max_depth < 1` | DENY | `depth_exceeded` | 403 |
-| NEG-04 | Redelegation when `allow_redelegation` is false/omitted | DENY | `redelegation_disallowed` | 403 |
-| NEG-05 | Audience (`aud`) mismatch | DENY | `invalid_audience` | 403 |
-| NEG-06 | Missing/invalid DPoP or `cnf.jkt` mismatch (Step 2) | DENY | `invalid_dpop` | 401 |
-| NEG-07 | DPoP `ath` hash mismatch or leaf != `Authorization` token | DENY | `invalid_ath` | 401 |
-| NEG-08 | Untrusted grant issuer/signature or child `iss`/key != parent holder key binding | DENY | `invalid_issuer` | 401 |
-| NEG-08a | Stale cache (400s vs 300s `max_status_age`) with `endpoint_reachable: false` (`revocation_unreachable` wins); replay of P1 returns 401; fresh P2 returns 200 | FAIL-CLOSED / DENY / ALLOW | `revocation_unreachable` | 503 / 401 / 200 |
-| NEG-09 | Expired grant (`exp`) | DENY | `token_expired` | 401 |
-| NEG-09a | Future `iat` strictly beyond skew (`iat == current_time + clock_skew_secs + 1`) | DENY | `token_not_yet_valid` | 401 |
-| NEG-09b | Future `nbf` strictly beyond skew (`nbf == current_time + clock_skew_secs + 1`) | DENY | `token_not_yet_valid` | 401 |
-| NEG-09c | Child token pre-dates parent (`DT_i.iat < DT_{i-1}.iat`) | DENY | `validity_widened` | 403 |
-| NEG-10a | Confirmed replay of `COMMITTED` single-use `jti` (or new `jti` with matching `op_fingerprint` on `COMMITTED`, or same `jti` with new `action_id`/`op_fingerprint`/`request_id`, or Step 5 `sub`/`cnf.jkt` record mismatch) | DENY | `grant_replayed` | 403 |
-| NEG-10b | Post-dispatch lost-response retry on known `IN_FLIGHT` action (same `request_id` -> `operation_in_flight`; new `request_id` or `jti` -> `action_in_flight`) | HOLD | `operation_in_flight` / `action_in_flight` | 409 |
-| NEG-10c | Pre-dispatch worker halt: reconciliation unavailable (`AMBIGUOUS`) -> 503 + `Retry-After`; provider confirms non-execution -> `ABORTED`, 403 | FAIL-CLOSED / DENY | `reconciliation_unavailable` / `reauth_required` | 503 / 403 |
-| NEG-10d | Fresh `jti` with changed `op_fingerprint` on existing `(sub, action_id)` (`IN_FLIGHT`, `COMMITTED`, or `ABORTED`) | DENY | `action_conflict` | 409 |
-| NEG-11 | Revoked token in chain (root, intermediate, or refreshed leaf) | DENY | `revoked` | 401 |
-| NEG-12 | Stale status (`age >= max_status_age`), future `iat`, missing/malformed status list | FAIL-CLOSED | `revocation_stale` / `status_unknown` | 503 |
-| NEG-13 | Unenforceable aggregate constraint (e.g., `max_subtree`) at an offline/stateless PEP | FAIL-CLOSED | `unenforceable_constraint` | 503 |
-| NEG-15 | Empty `WIMSE-Delegation-Chain` array (`[]`) | DENY | `invalid_delegation_chain` | 400 |
-| NEG-16 | Duplicate `WIMSE-Delegation-Chain` HTTP header field | DENY | `invalid_delegation_chain` | 400 |
-| NEG-17 | Malformed `base64url`, invalid UTF-8, or non-array JSON in `WIMSE-Delegation-Chain` | DENY | `invalid_delegation_chain` | 400 |
-| NEG-18 | `WIMSE-Delegation-Chain` header value exceeds 16,384 bytes (e.g., 16,385 bytes) | DENY | `header_too_large` | 431 |
-| NEG-19 | Multiple or non-`agent_delegation` detail types when translating to `asor-04` | DENY | `unsupported_authorization_detail` | 400 |
-| NEG-20 | `path_prefix` translation to plain prefix when segment-boundary matching is unavailable | DENY | `unsafe_constraint_translation` | 403 |
+| `NEG-01` | Non-monotonic scope/capability widen or duplicate `scopes`/`allowed_resources` | DENY | `scope_widened` | 403 |
+| `NEG-02` | Broken `par_hash` chain link | DENY | `invalid_parent_hash` | 403 |
+| `NEG-03` | Hop depth `del_depth >= del_max_depth` or `del_max_depth < 1` | DENY | `depth_exceeded` | 403 |
+| `NEG-04` | Redelegation when `allow_redelegation` is false/omitted | DENY | `redelegation_disallowed` | 403 |
+| `NEG-05` | Audience (`aud`) mismatch | DENY | `invalid_audience` | 403 |
+| `NEG-06` | Missing/invalid DPoP or `cnf.jkt` mismatch (Step 2) | DENY | `invalid_dpop` | 401 |
+| `NEG-07` | `ath` hash mismatch or leaf `Authorization` token | DENY | `invalid_ath` | 401 |
+| `NEG-08` | Untrusted grant issuer/signature or child `iss`/key != parent holder key binding | DENY | `invalid_issuer` | 401 |
+| `NEG-09a` | Expired grant (`exp`) | DENY | `token_expired` | 401 |
+| `NEG-09b` | Future `iat` beyond skew (`iat > now + clock_skew_secs`) | DENY | `token_not_yet_valid` | 401 |
+| `NEG-09c` | Future `nbf` beyond skew (`nbf > now + clock_skew_secs`) | DENY | `token_not_yet_valid` | 401 |
+| `NEG-09d` | Child token pre-dates parent (`DT_i.iat < DT_{i-1}.iat`) | DENY | `validity_widened` | 403 |
+| `NEG-10a` | Confirmed replay of `COMMITTED` single-use `jti` (or `sub`/`cnf.jkt` mismatch) | DENY | `grant_replayed` | 403 |
+| `NEG-10b` | Post-dispatch lost-response retry on `IN_FLIGHT` action | HOLD | `operation_in_flight` / `action_in_flight` | 409 |
+| `NEG-10c` | Pre-dispatch worker halt; reconciliation unavailable | FAIL-CLOSED | `reconciliation_unavailable` / `reauth_required` | 503 / 403 |
+| `NEG-10d` | Fresh `jti` with changed `op_fingerprint` on existing `(sub, action_id)` | DENY | `action_conflict` | 409 |
+| `NEG-11` | Revoked token in chain (root, intermediate, or refreshed leaf) | DENY | `revoked` | 401 |
+| `NEG-12a` | Stale status cache (`age >= max_status_age`), future `iat`, or malformed list | FAIL-CLOSED | `revocation_stale` / `status_unknown` | 503 |
+| `NEG-12b` | Stale cache with `endpoint_reachable: false` (replay vs. fresh `jti` matrix) | FAIL-CLOSED / DENY / ALLOW | `revocation_unreachable` | 503 / 401 / 200 |
+| `NEG-13` | Unenforceable aggregate constraint (e.g., `max_subtree`) at offline/stateless PEP | FAIL-CLOSED | `unenforceable_constraint` | 503 |
+| `NEG-14` | Non-WIMSE `receiver_observation` gap mapping (informative; see Appendix C) | INFORMATIVE | `n/a` | n/a |
+| `NEG-15` | Empty `WIMSE-Delegation-Chain` array (`[]`) | DENY | `invalid_delegation_chain` | 400 |
+| `NEG-16` | Duplicate `WIMSE-Delegation-Chain` HTTP header field | DENY | `invalid_delegation_chain` | 400 |
+| `NEG-17` | Malformed `base64url`, invalid UTF-8, or non-array JSON in header | DENY | `invalid_delegation_chain` | 400 |
+| `NEG-18` | `WIMSE-Delegation-Chain` header exceeds 16,384 bytes (e.g., 16,385 bytes) | DENY | `header_too_large` | 431 |
+| `NEG-19` | Multiple or non-`agent_delegation` details when translating to `asor-04` | DENY | `unsupported_authorization_detail` | 400 |
+| `NEG-20` | `path_prefix` translation to plain prefix without segment-boundary enforcement | DENY | `unsafe_constraint_translation` | 403 |
+| `NEG-21` | Native PEP receives chain with unimplemented `authorization_details.type` | DENY | `unsupported_authorization_detail` | 400 |
 
 # 6. Security Considerations
 
@@ -605,9 +609,9 @@ Claims `del_depth`, `del_max_depth`, and `par_hash` are **not** requested for re
 
 * [I-D.tanase-ain-authoritative-resolution] Tanase, E., "AIN Authoritative Resolution", Work in Progress, draft-tanase-ain-authoritative-resolution-01, https://datatracker.ietf.org/doc/draft-tanase-ain-authoritative-resolution/.
 
-* [I-D.asor-wimse-agent-delegation-chain] Asor, R., "Delegation Chains for WIMSE Agent Workloads", Work in Progress, draft-asor-wimse-agent-delegation-chain-04, https://datatracker.ietf.org/doc/draft-asor-wimse-agent-delegation-chain/.
+* [I-D.asor-wimse-agent-delegation-chain] Asor, R., "Verifiable Attenuated Delegation for AI Agent Chains", Work in Progress, Internet-Draft, draft-asor-wimse-agent-delegation-chain-04, https://datatracker.ietf.org/doc/html/draft-asor-wimse-agent-delegation-chain-04.
 
-* [I-D.niyikiza-oauth-attenuating-agent-tokens] Niyikiza, et al., "OAuth 2.0 Attenuating Agent Tokens", Work in Progress, draft-niyikiza-oauth-attenuating-agent-tokens-02, https://datatracker.ietf.org/doc/draft-niyikiza-oauth-attenuating-agent-tokens/.
+* [I-D.niyikiza-oauth-attenuating-agent-tokens] Niyikiza, N. A., "Attenuating Authorization Tokens for Agentic Delegation Chains", Work in Progress, Internet-Draft, draft-niyikiza-oauth-attenuating-agent-tokens-02, https://datatracker.ietf.org/doc/html/draft-niyikiza-oauth-attenuating-agent-tokens-02.
 
 * [I-D.gilda-audit-agent-audit-record] Gilda, et al., "Agent Audit Record Format", Work in Progress, draft-gilda-audit-agent-audit-record, https://datatracker.ietf.org/doc/draft-gilda-audit-agent-audit-record/.
 
@@ -630,6 +634,8 @@ Claims `del_depth`, `del_max_depth`, and `par_hash` are **not** requested for re
 * Moved the ASIN-HHC non-WIMSE worked example (`NEG-14`) and its 3 documented residual schema errors out of the normative matrix into informative Appendix C.
 
 * **Informative Alignment Note:** This `-01` revision tracks the published `draft-asor-wimse-agent-delegation-chain-04` baseline; any future step-8 accounting outcome codes will be reconciled in a subsequent revision once an updated upstream draft is posted to Datatracker.
+
+* Added native `authorization_details.type` fail-closed handling (Section 2.2) with conformance case `NEG-21`, normalized Section 5.2 conformance matrix numbering (`NEG-09a`–`NEG-09d`, `NEG-10a`–`NEG-10d`, `NEG-12a`–`NEG-12b`, and informative `NEG-14` cross-reference), synced `NEG-08` to `invalid_issuer`, and updated `draft-asor-wimse-agent-delegation-chain-04` and `draft-niyikiza-oauth-attenuating-agent-tokens-02` titles and author attributions in Section 8.2.
 
 # Appendix B. Implementation Status
 
