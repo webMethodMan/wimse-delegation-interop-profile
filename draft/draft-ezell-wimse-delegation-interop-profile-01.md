@@ -206,7 +206,7 @@ Implementations transporting a delegation chain over HTTP or MCP Streamable HTTP
 
 ### Example Request
 
-```
+~~~
 POST /mcp/tools/write HTTP/1.1
 Host: mcp.example.org
 Content-Type: application/json
@@ -216,11 +216,11 @@ WIMSE-Delegation-Chain: <base64url-encoded JSON array [DT_0, DT_1]>
 Idempotency-Key: req-9f8e7d6c
 
 {"action_id":"act-001","params":{"path":"/org/project-alpha/docs","amount":25,"resource_id":"res-42"}}
-```
+~~~
 
 ### Example Error Response (RFC 9457 Problem Details)
 
-```
+~~~
 HTTP/1.1 403 Forbidden
 Content-Type: application/problem+json
 
@@ -233,7 +233,7 @@ Content-Type: application/problem+json
   "outcome_class": "policy",
   "correlation_id": "corr-1234abcd"
 }
-```
+~~~
 
 # Interoperability Profile Requirements
 
