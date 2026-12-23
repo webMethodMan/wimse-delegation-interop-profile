@@ -67,12 +67,19 @@
         return isPositive(v) ? "ALLOW" : "DENY";
       }
 
-      function expectedReason(v) {
-        return (v.expected && v.expected.reason_code) || v.expected_reason_code || (isPositive(v) ? "allowed" : "denied");
-      }
+	  function expectedReason(v) {
+	  	return (
+			v.reason_code ||
+			(v.payload && v.payload.expected && v.payload.expected.reason_code) ||
+			(v.expected && v.expected.reason_code) ||
+			v.expected_reason_code ||
+			v.reason ||
+			(isPositive(v) ? "allowed" : "denied")
+		);
+	  }
 
       function sourcePath(v) {
-        return v._source_file || v.source_file || "";
+        return v._source_file || v.source_file || v.sourcefile || "";
       }
 
       function escapeHtml(str) {
