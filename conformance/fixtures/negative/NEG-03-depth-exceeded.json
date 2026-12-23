@@ -1,7 +1,7 @@
 {
   "id": "NEG-03",
-  "title": "Delegation hop depth violates max_depth bound",
-  "section_ref": "Section 3.2, 5.2",
+  "title": "Depth limit exceeded or missing",
+  "section_ref": "Section 2.2",
   "binding": "mcp-http",
   "offline_mode": false,
   "now_unix": 1765584000,
@@ -14,9 +14,10 @@
         {
           "kty": "EC",
           "crv": "P-256",
-          "x": "AhfmF_C2RDkoJ4-WmZ5pojpPLBUr321s32bluAKC1O0",
-          "y": "GUp968uXcS0t2jyoWqh2Wlb0X8dYWZZS8ol8ZTBuV5Q",
+          "x": "AhmfM_C2RDkoJ4-wmZ5pojpPLBUr321s32bIuAKC100",
+          "y": "GUp968uXcS0t2jyowqh2W1b0X8dYWZZS8o18ZTBuV5Q",
           "kid": "tda-es256-test-01",
+          "alg": "ES256",
           "iss": "https://tda.example.org",
           "allowed_algs": [
             "ES256"
@@ -27,87 +28,41 @@
     }
   },
   "status_list": {
-    "resolved_at_unix": 1765583980,
+    "resolved_at_unix": 1765583970,
     "refresh_available": true,
+    "endpoint_reachable": true,
     "revoked_jtis": []
-  },
-  "jti_state": {
-    "single_use": false,
-    "prior_entries": []
   },
   "request": {
     "method": "POST",
     "uri": "https://mcp.example.org/tools/invoke",
-    "operation_id": "op-neg-03",
     "action_id": "act-neg-03",
     "headers": {
-      "Authorization": "DPoP eyJhbGciOiJFUzI1NiIsImtpZCI6InRkYS1lczI1Ni10ZXN0LTAxIiwidHlwIjoiSldUIn0.eyJhbGxvd19yZWRlbGVnYXRpb24iOmZhbHNlLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlLm9yZy90b29scy9pbnZva2UiLCJhdXRob3JpemF0aW9uX2RldGFpbHMiOlt7ImFjdGlvbnMiOlsibWFpbDpzZW5kIl0sImxvY2F0aW9ucyI6WyJvcmcvcHJvamVjdC1hbHBoYS9ub3RpZmljYXRpb25zIl0sInR5cGUiOiJhZ2VudF9kZWxlZ2F0aW9uIn1dLCJjbmYiOnsiamt0IjoiSVlTVGZXVmtFRVp5cmtlYTZkeHVXM1FXMkVLRFJjVkZmQklVWHBZTzBSYyJ9LCJkZWxfZGVwdGgiOjEsImRlbF9tYXhfZGVwdGgiOjEsImV4cCI6MTc2NTU4NDYwMCwiaWF0IjoxNzY1NTgzOTcwLCJpc3MiOiJodHRwczovL3RkYS5leGFtcGxlLm9yZyIsImp0aSI6Imp0aS1sZWFmLW5lZy0wMyIsIm5iZiI6MTc2NTU4Mzk3MCwicGFyX2hhc2giOiJOTDlyTjFzSF8tNHRaTjl6SmRQRFpwNlZnZHhzZGtGWHRDWms2SXFSNkRNIiwicGFyZW50X2hhc2giOiJOTDlyTjFzSF8tNHRaTjl6SmRQRFpwNlZnZHhzZGtGWHRDWms2SXFSNkRNIiwic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvbnMvcHJvZC9wcmluY2lwYWwvYWxpY2UifQ.2zzvW85T8E-xgsEPpnkZHwOjOphkd9cuLbEyBvvL0_n51-e_UZEX1kDVCAe3pQ-gNSouU34DQrzedmmGZN9XZw",
-      "DPoP": "eyJhbGciOiJFUzI1NiIsImp3ayI6eyJjcnYiOiJQLTI1NiIsImt0eSI6IkVDIiwieCI6IjFscVRsM3lxUFJzSUdGTF9WNmVlUmw4V1lGZHpCTHJxMVFYZE9raFluUE0iLCJ5IjoiVUJoZWlWTnkzMkloNmpvVGRWZmtjXzNiWjFYd1c5VUh3OFV6X09uSkVvVSJ9LCJ0eXAiOiJkcG9wK2p3dCJ9.eyJhdGgiOiJoWkhGaXBVRjJvcVZEN2UtQlg4M3JkWk5kbXF0b05DRHFUYlJNZVVIVWxFIiwiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vbWNwLmV4YW1wbGUub3JnL3Rvb2xzL2ludm9rZSIsImlhdCI6MTc2NTU4NDAwMCwianRpIjoiZHBvcC1uZWctMDMifQ.epXr1XEEklouaYLMf1DGxxgzt5wvFbgvDQDlBEL_LKDXlc4kcNYqb5XjgguLpVMDm8OzIVIQWhHXg72VbzDUjg",
-      "WIMSE-Delegation-Chain": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRkYS1lczI1Ni10ZXN0LTAxIiwidHlwIjoiSldUIn0.eyJhbGxvd19yZWRlbGVnYXRpb24iOnRydWUsImF1ZCI6Imh0dHBzOi8vb3JjaGVzdHJhdG9yLmV4YW1wbGUub3JnIiwiYXV0aG9yaXphdGlvbl9kZXRhaWxzIjpbeyJhY3Rpb25zIjpbInJlcG86cmVhZCIsIm1haWw6c2VuZCJdLCJsb2NhdGlvbnMiOlsib3JnL3Byb2plY3QtYWxwaGEvKiJdLCJ0eXBlIjoiYWdlbnRfZGVsZWdhdGlvbiJ9XSwiZGVsX2RlcHRoIjowLCJkZWxfbWF4X2RlcHRoIjoxLCJleHAiOjE3NjU1ODQ2MDAsImlhdCI6MTc2NTU4Mzk3MCwiaXNzIjoiaHR0cHM6Ly90ZGEuZXhhbXBsZS5vcmciLCJqdGkiOiJqdGktcm9vdC1uZWctMDMiLCJuYmYiOjE3NjU1ODM5NzAsInN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL25zL3Byb2QvcHJpbmNpcGFsL2FsaWNlIn0.fVV7jxNhzdUwFPkK3CZdaJVlLPDfRDc63kbjC01l8QVWIWH_N1wp6r705BUKGk21GrjUGAjKqhrXfs--_BTKeQ",
-      "Content-Type": "application/json"
-    },
-    "body": {
-      "tool": "mail:send",
-      "resource": "org/project-alpha/notifications"
+      "DPoP": "dpop-proof-placeholder",
+      "Authorization": "DPoP leaf-token-placeholder",
+      "Idempotency-Key": "req-neg-03",
+      "WIMSE-Delegation-Chain": "eyJ0ZXN0X2NoYWluXQ"
     }
   },
   "grant_chain": [
     {
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRkYS1lczI1Ni10ZXN0LTAxIiwidHlwIjoiSldUIn0.eyJhbGxvd19yZWRlbGVnYXRpb24iOnRydWUsImF1ZCI6Imh0dHBzOi8vb3JjaGVzdHJhdG9yLmV4YW1wbGUub3JnIiwiYXV0aG9yaXphdGlvbl9kZXRhaWxzIjpbeyJhY3Rpb25zIjpbInJlcG86cmVhZCIsIm1haWw6c2VuZCJdLCJsb2NhdGlvbnMiOlsib3JnL3Byb2plY3QtYWxwaGEvKiJdLCJ0eXBlIjoiYWdlbnRfZGVsZWdhdGlvbiJ9XSwiZGVsX2RlcHRoIjowLCJkZWxfbWF4X2RlcHRoIjoxLCJleHAiOjE3NjU1ODQ2MDAsImlhdCI6MTc2NTU4Mzk3MCwiaXNzIjoiaHR0cHM6Ly90ZGEuZXhhbXBsZS5vcmciLCJqdGkiOiJqdGktcm9vdC1uZWctMDMiLCJuYmYiOjE3NjU1ODM5NzAsInN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL25zL3Byb2QvcHJpbmNpcGFsL2FsaWNlIn0.fVV7jxNhzdUwFPkK3CZdaJVlLPDfRDc63kbjC01l8QVWIWH_N1wp6r705BUKGk21GrjUGAjKqhrXfs--_BTKeQ",
+      "token": "eyJ0ZXN0.grant-leaf-01.sig",
       "decoded_claims": {
         "iss": "https://tda.example.org",
-        "sub": "spiffe://example.org/ns/prod/principal/alice",
-        "aud": "https://orchestrator.example.org",
-        "jti": "jti-root-neg-03",
-        "iat": 1765583970,
-        "nbf": 1765583970,
-        "exp": 1765584600,
-        "del_depth": 0,
-        "del_max_depth": 1,
-        "allow_redelegation": true,
-        "authorization_details": [
-          {
-            "type": "agent_delegation",
-            "actions": [
-              "repo:read",
-              "mail:send"
-            ],
-            "locations": [
-              "org/project-alpha/*"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRkYS1lczI1Ni10ZXN0LTAxIiwidHlwIjoiSldUIn0.eyJhbGxvd19yZWRlbGVnYXRpb24iOmZhbHNlLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlLm9yZy90b29scy9pbnZva2UiLCJhdXRob3JpemF0aW9uX2RldGFpbHMiOlt7ImFjdGlvbnMiOlsibWFpbDpzZW5kIl0sImxvY2F0aW9ucyI6WyJvcmcvcHJvamVjdC1hbHBoYS9ub3RpZmljYXRpb25zIl0sInR5cGUiOiJhZ2VudF9kZWxlZ2F0aW9uIn1dLCJjbmYiOnsiamt0IjoiSVlTVGZXVmtFRVp5cmtlYTZkeHVXM1FXMkVLRFJjVkZmQklVWHBZTzBSYyJ9LCJkZWxfZGVwdGgiOjEsImRlbF9tYXhfZGVwdGgiOjEsImV4cCI6MTc2NTU4NDYwMCwiaWF0IjoxNzY1NTgzOTcwLCJpc3MiOiJodHRwczovL3RkYS5leGFtcGxlLm9yZyIsImp0aSI6Imp0aS1sZWFmLW5lZy0wMyIsIm5iZiI6MTc2NTU4Mzk3MCwicGFyX2hhc2giOiJOTDlyTjFzSF8tNHRaTjl6SmRQRFpwNlZnZHhzZGtGWHRDWms2SXFSNkRNIiwicGFyZW50X2hhc2giOiJOTDlyTjFzSF8tNHRaTjl6SmRQRFpwNlZnZHhzZGtGWHRDWms2SXFSNkRNIiwic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvbnMvcHJvZC9wcmluY2lwYWwvYWxpY2UifQ.2zzvW85T8E-xgsEPpnkZHwOjOphkd9cuLbEyBvvL0_n51-e_UZEX1kDVCAe3pQ-gNSouU34DQrzedmmGZN9XZw",
-      "decoded_claims": {
-        "iss": "https://tda.example.org",
-        "sub": "spiffe://example.org/ns/prod/principal/alice",
+        "sub": "did:example:agent-leaf-01",
         "aud": "https://mcp.example.org/tools/invoke",
-        "jti": "jti-leaf-neg-03",
-        "iat": 1765583970,
-        "nbf": 1765583970,
-        "exp": 1765584600,
+        "jti": "grant-leaf-01",
+        "iat": 1765583940,
+        "exp": 1765584300,
         "del_depth": 1,
-        "del_max_depth": 1,
+        "max_depth": 3,
         "allow_redelegation": false,
-        "par_hash": "NL9rN1sH_-4tZN9zJdPDZp6VgdxsdkFXtCZk6IqR6DM",
-        "parent_hash": "NL9rN1sH_-4tZN9zJdPDZp6VgdxsdkFXtCZk6IqR6DM",
-        "authorization_details": [
-          {
-            "type": "agent_delegation",
-            "actions": [
-              "mail:send"
-            ],
-            "locations": [
-              "org/project-alpha/notifications"
-            ]
-          }
-        ],
+        "scope": "tools:invoke",
         "cnf": {
-          "jkt": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc"
-        }
+          "jkt": "jkt-es256-test-01"
+        },
+        "nbf": 1765583940,
+        "parent_hash": "sha256-parent-root-01"
       }
     }
   ],
@@ -116,25 +71,14 @@
     "http_status": 403,
     "outcome_class": "policy",
     "reason_code": "depth_exceeded",
-    "problem_type": "urn:ietf:params:wimse:error:depth-exceeded",
-    "www_authenticate_contains": "invalid_token",
-    "disclose_revoked_hop": false,
     "downstream_invocations": 0,
     "receiver_observation": {
-      "observed_paths": [
-        "direct",
-        "retry"
-      ],
-      "required_paths": [
-        "direct",
-        "retry"
-      ],
-      "expected_assertion_status": "supported",
       "protected_receiver_id": "https://mcp.example.org/tools/invoke",
-      "coverage_complete": true,
-      "non_wimse_source": false,
-      "observation_deadline_unix": 1765584060,
-      "arrival_log_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      "coverage_complete": false,
+      "expected_assertion_status": "unverified",
+      "unsuppliable_fields": [
+        "receiver_arrival_log"
+      ]
     }
   }
 }

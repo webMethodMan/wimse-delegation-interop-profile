@@ -588,36 +588,48 @@
           ]
         },
         "reason_code": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "enum": [
-            null,
-            "authorized",
-            "reconciled_committed",
-            "scope_escalation",
-            "par_hash_mismatch",
-            "depth_exceeded",
-            "redelegation_forbidden",
-            "aud_mismatch",
-            "cnf_invalid",
-            "dpop_ath_mismatch",
-            "untrusted_issuer",
-            "token_expired",
-            "grant_replayed",
-            "operation_in_flight",
-            "action_in_flight",
-            "pre_dispatch_aborted",
-            "revoked",
-            "revocation_stale",
-            "revocation_unreachable",
-            "status_unknown",
-            "unenforceable_constraint",
-            "outcome_unresolved"
-          ],
-          "description": "Closed profile reason code (null when decision is ALLOW)."
-        },
+		  "type": [
+			"string",
+			"null"
+		  ],
+		  "enum": [
+			null,
+			"authorized",
+			"reconciled_committed",
+			"invalid_delegation_chain",
+			"missing_idempotency_key",
+			"missing_action_id",
+			"unsupported_authorization_detail",
+			"unsupported_constraint",
+			"invalid_dpop",
+			"invalid_ath",
+			"invalid_issuer",
+			"token_not_yet_valid",
+			"token_expired",
+			"revoked",
+			"scope_widened",
+			"action_unauthorized",
+			"unsafe_constraint_translation",
+			"validity_widened",
+			"depth_exceeded",
+			"redelegation_disallowed",
+			"invalid_audience",
+			"invalid_parent_hash",
+			"grant_replayed",
+			"reauth_required",
+			"action_conflict",
+			"idempotency_key_reused",
+			"operation_in_flight",
+			"action_in_flight",
+			"header_too_large",
+			"reconciliation_unavailable",
+			"revocation_unreachable",
+			"revocation_stale",
+			"status_unknown",
+			"unenforceable_constraint"
+		  ],
+		  "description": "Closed profile reason code aligned with draft-ezell-wimse-delegation-interop-profile-01 (null when decision is ALLOW)."
+		},
         "secondary_reason_codes": {
           "type": "array",
           "items": {

@@ -1,7 +1,7 @@
 {
   "id": "NEG-10a",
-  "title": "Confirmed replay of already COMMITTED single-use leaf grant jti",
-  "section_ref": "Section 3.4, 5.2",
+  "title": "Replay of COMMITTED jti",
+  "section_ref": "Section 3.4",
   "binding": "mcp-http",
   "offline_mode": false,
   "now_unix": 1765584000,
@@ -14,9 +14,10 @@
         {
           "kty": "EC",
           "crv": "P-256",
-          "x": "AhfmF_C2RDkoJ4-WmZ5pojpPLBUr321s32bluAKC1O0",
-          "y": "GUp968uXcS0t2jyoWqh2Wlb0X8dYWZZS8ol8ZTBuV5Q",
+          "x": "AhmfM_C2RDkoJ4-wmZ5pojpPLBUr321s32bIuAKC100",
+          "y": "GUp968uXcS0t2jyowqh2W1b0X8dYWZZS8o18ZTBuV5Q",
           "kid": "tda-es256-test-01",
+          "alg": "ES256",
           "iss": "https://tda.example.org",
           "allowed_algs": [
             "ES256"
@@ -27,97 +28,41 @@
     }
   },
   "status_list": {
-    "resolved_at_unix": 1765583980,
+    "resolved_at_unix": 1765583970,
     "refresh_available": true,
+    "endpoint_reachable": true,
     "revoked_jtis": []
-  },
-  "jti_state": {
-    "single_use": true,
-    "prior_entries": [
-      {
-        "jti": "jti-leaf-neg-10a",
-        "action_id": "act-neg-10a",
-        "operation_id": "op-neg-10a-initial",
-        "state": "COMMITTED",
-        "acquired_at_unix": 1765583980,
-        "committed_at_unix": 1765583982,
-        "outcome_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      }
-    ]
   },
   "request": {
     "method": "POST",
     "uri": "https://mcp.example.org/tools/invoke",
-    "operation_id": "op-neg-10a",
     "action_id": "act-neg-10a",
     "headers": {
-      "Authorization": "DPoP eyJhbGciOiJFUzI1NiIsImtpZCI6InRkYS1lczI1Ni10ZXN0LTAxIiwidHlwIjoiSldUIn0.eyJhbGxvd19yZWRlbGVnYXRpb24iOmZhbHNlLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlLm9yZy90b29scy9pbnZva2UiLCJhdXRob3JpemF0aW9uX2RldGFpbHMiOlt7ImFjdGlvbnMiOlsibWFpbDpzZW5kIl0sImxvY2F0aW9ucyI6WyJvcmcvcHJvamVjdC1hbHBoYS9ub3RpZmljYXRpb25zIl0sInR5cGUiOiJhZ2VudF9kZWxlZ2F0aW9uIn1dLCJjbmYiOnsiamt0IjoiSVlTVGZXVmtFRVp5cmtlYTZkeHVXM1FXMkVLRFJjVkZmQklVWHBZTzBSYyJ9LCJkZWxfZGVwdGgiOjEsImRlbF9tYXhfZGVwdGgiOjIsImV4cCI6MTc2NTU4NDYwMCwiaWF0IjoxNzY1NTgzOTQwLCJpc3MiOiJodHRwczovL3RkYS5leGFtcGxlLm9yZyIsImp0aSI6Imp0aS1sZWFmLW5lZy0xMGEiLCJuYmYiOjE3NjU1ODM5NDAsInBhcl9oYXNoIjoiZ0E5OXQzZnNpNGhpVEdyeF81SFZZLTQtMGpMbVpVdFFhaUd4cWgwMS13QSIsInBhcmVudF9oYXNoIjoiZ0E5OXQzZnNpNGhpVEdyeF81SFZZLTQtMGpMbVpVdFFhaUd4cWgwMS13QSIsInN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL25zL3Byb2QvcHJpbmNpcGFsL2FsaWNlIn0._BMQ4Nr75guta_j2t64IuzqfX8WSqPQw6sqxrtMHTtuVRU6l6TuaXqUsFklM42N7KGV567Jng-4h7fZuokW3Nw",
-      "DPoP": "eyJhbGciOiJFUzI1NiIsImp3ayI6eyJjcnYiOiJQLTI1NiIsImt0eSI6IkVDIiwieCI6IjFscVRsM3lxUFJzSUdGTF9WNmVlUmw4V1lGZHpCTHJxMVFYZE9raFluUE0iLCJ5IjoiVUJoZWlWTnkzMkloNmpvVGRWZmtjXzNiWjFYd1c5VUh3OFV6X09uSkVvVSJ9LCJ0eXAiOiJkcG9wK2p3dCJ9.eyJhdGgiOiJmQldWT21LT09yVlBxZS1RdkNOREFCT0twZXA5NGk2VXRVTTFiMmxmeXNnIiwiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vbWNwLmV4YW1wbGUub3JnL3Rvb2xzL2ludm9rZSIsImlhdCI6MTc2NTU4NDAwMCwianRpIjoiZHBvcC1uZWctMTBhIn0.Q3nrGL8CT76-ChFASyISKnKNjAwdsGvzf4ta0AubVlEjZDG6UK-_j_qypLmvtXl7ZT6TyrOIPl2y0WKHIlbnYQ",
-      "WIMSE-Delegation-Chain": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRkYS1lczI1Ni10ZXN0LTAxIiwidHlwIjoiSldUIn0.eyJhbGxvd19yZWRlbGVnYXRpb24iOnRydWUsImF1ZCI6Imh0dHBzOi8vb3JjaGVzdHJhdG9yLmV4YW1wbGUub3JnIiwiYXV0aG9yaXphdGlvbl9kZXRhaWxzIjpbeyJhY3Rpb25zIjpbInJlcG86cmVhZCIsIm1haWw6c2VuZCJdLCJsb2NhdGlvbnMiOlsib3JnL3Byb2plY3QtYWxwaGEvKiJdLCJ0eXBlIjoiYWdlbnRfZGVsZWdhdGlvbiJ9XSwiZGVsX2RlcHRoIjowLCJkZWxfbWF4X2RlcHRoIjoyLCJleHAiOjE3NjU1ODQ2MDAsImlhdCI6MTc2NTU4Mzk0MCwiaXNzIjoiaHR0cHM6Ly90ZGEuZXhhbXBsZS5vcmciLCJqdGkiOiJqdGktcm9vdC1uZWctMTBhIiwibmJmIjoxNzY1NTgzOTQwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9ucy9wcm9kL3ByaW5jaXBhbC9hbGljZSJ9.Se2lD6v7LDb_iyuHwUI81RUuOxJOY_uEu0XvxEuGoHNuqYm4TRoHuOjhscZZU1oDXecAzaWo5FrIOM3A9mRT5w",
-      "Content-Type": "application/json"
-    },
-    "body": {
-      "tool": "mail:send",
-      "resource": "org/project-alpha/notifications"
+      "DPoP": "dpop-proof-placeholder",
+      "Authorization": "DPoP leaf-token-placeholder",
+      "Idempotency-Key": "req-neg-10a",
+      "WIMSE-Delegation-Chain": "eyJ0ZXN0X2NoYWluXQ"
     }
   },
   "grant_chain": [
     {
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRkYS1lczI1Ni10ZXN0LTAxIiwidHlwIjoiSldUIn0.eyJhbGxvd19yZWRlbGVnYXRpb24iOnRydWUsImF1ZCI6Imh0dHBzOi8vb3JjaGVzdHJhdG9yLmV4YW1wbGUub3JnIiwiYXV0aG9yaXphdGlvbl9kZXRhaWxzIjpbeyJhY3Rpb25zIjpbInJlcG86cmVhZCIsIm1haWw6c2VuZCJdLCJsb2NhdGlvbnMiOlsib3JnL3Byb2plY3QtYWxwaGEvKiJdLCJ0eXBlIjoiYWdlbnRfZGVsZWdhdGlvbiJ9XSwiZGVsX2RlcHRoIjowLCJkZWxfbWF4X2RlcHRoIjoyLCJleHAiOjE3NjU1ODQ2MDAsImlhdCI6MTc2NTU4Mzk0MCwiaXNzIjoiaHR0cHM6Ly90ZGEuZXhhbXBsZS5vcmciLCJqdGkiOiJqdGktcm9vdC1uZWctMTBhIiwibmJmIjoxNzY1NTgzOTQwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9ucy9wcm9kL3ByaW5jaXBhbC9hbGljZSJ9.Se2lD6v7LDb_iyuHwUI81RUuOxJOY_uEu0XvxEuGoHNuqYm4TRoHuOjhscZZU1oDXecAzaWo5FrIOM3A9mRT5w",
+      "token": "eyJ0ZXN0.grant-leaf-01.sig",
       "decoded_claims": {
         "iss": "https://tda.example.org",
-        "sub": "spiffe://example.org/ns/prod/principal/alice",
-        "aud": "https://orchestrator.example.org",
-        "jti": "jti-root-neg-10a",
-        "iat": 1765583940,
-        "nbf": 1765583940,
-        "exp": 1765584600,
-        "del_depth": 0,
-        "del_max_depth": 2,
-        "allow_redelegation": true,
-        "authorization_details": [
-          {
-            "type": "agent_delegation",
-            "actions": [
-              "repo:read",
-              "mail:send"
-            ],
-            "locations": [
-              "org/project-alpha/*"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InRkYS1lczI1Ni10ZXN0LTAxIiwidHlwIjoiSldUIn0.eyJhbGxvd19yZWRlbGVnYXRpb24iOmZhbHNlLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlLm9yZy90b29scy9pbnZva2UiLCJhdXRob3JpemF0aW9uX2RldGFpbHMiOlt7ImFjdGlvbnMiOlsibWFpbDpzZW5kIl0sImxvY2F0aW9ucyI6WyJvcmcvcHJvamVjdC1hbHBoYS9ub3RpZmljYXRpb25zIl0sInR5cGUiOiJhZ2VudF9kZWxlZ2F0aW9uIn1dLCJjbmYiOnsiamt0IjoiSVlTVGZXVmtFRVp5cmtlYTZkeHVXM1FXMkVLRFJjVkZmQklVWHBZTzBSYyJ9LCJkZWxfZGVwdGgiOjEsImRlbF9tYXhfZGVwdGgiOjIsImV4cCI6MTc2NTU4NDYwMCwiaWF0IjoxNzY1NTgzOTQwLCJpc3MiOiJodHRwczovL3RkYS5leGFtcGxlLm9yZyIsImp0aSI6Imp0aS1sZWFmLW5lZy0xMGEiLCJuYmYiOjE3NjU1ODM5NDAsInBhcl9oYXNoIjoiZ0E5OXQzZnNpNGhpVEdyeF81SFZZLTQtMGpMbVpVdFFhaUd4cWgwMS13QSIsInBhcmVudF9oYXNoIjoiZ0E5OXQzZnNpNGhpVEdyeF81SFZZLTQtMGpMbVpVdFFhaUd4cWgwMS13QSIsInN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL25zL3Byb2QvcHJpbmNpcGFsL2FsaWNlIn0._BMQ4Nr75guta_j2t64IuzqfX8WSqPQw6sqxrtMHTtuVRU6l6TuaXqUsFklM42N7KGV567Jng-4h7fZuokW3Nw",
-      "decoded_claims": {
-        "iss": "https://tda.example.org",
-        "sub": "spiffe://example.org/ns/prod/principal/alice",
+        "sub": "did:example:agent-leaf-01",
         "aud": "https://mcp.example.org/tools/invoke",
-        "jti": "jti-leaf-neg-10a",
+        "jti": "grant-leaf-01",
         "iat": 1765583940,
-        "nbf": 1765583940,
-        "exp": 1765584600,
+        "exp": 1765584300,
         "del_depth": 1,
-        "del_max_depth": 2,
+        "max_depth": 3,
         "allow_redelegation": false,
-        "par_hash": "gA99t3fsi4hiTGrx_5HVY-4-0jLmZUtQaiGxqh01-wA",
-        "parent_hash": "gA99t3fsi4hiTGrx_5HVY-4-0jLmZUtQaiGxqh01-wA",
-        "authorization_details": [
-          {
-            "type": "agent_delegation",
-            "actions": [
-              "mail:send"
-            ],
-            "locations": [
-              "org/project-alpha/notifications"
-            ]
-          }
-        ],
+        "scope": "tools:invoke",
         "cnf": {
-          "jkt": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc"
-        }
+          "jkt": "jkt-es256-test-01"
+        },
+        "nbf": 1765583940,
+        "parent_hash": "sha256-parent-root-01"
       }
     }
   ],
@@ -126,25 +71,23 @@
     "http_status": 403,
     "outcome_class": "policy",
     "reason_code": "grant_replayed",
-    "problem_type": "urn:ietf:params:wimse:error:grant-replayed",
-    "www_authenticate_contains": "invalid_token",
-    "disclose_revoked_hop": false,
     "downstream_invocations": 0,
     "receiver_observation": {
-      "observed_paths": [
-        "direct",
-        "retry"
-      ],
-      "required_paths": [
-        "direct",
-        "retry"
-      ],
-      "expected_assertion_status": "supported",
       "protected_receiver_id": "https://mcp.example.org/tools/invoke",
-      "coverage_complete": true,
-      "non_wimse_source": false,
-      "observation_deadline_unix": 1765584060,
-      "arrival_log_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      "coverage_complete": false,
+      "expected_assertion_status": "unverified",
+      "unsuppliable_fields": [
+        "receiver_arrival_log"
+      ]
     }
+  },
+  "jti_state": {
+    "single_use": true,
+    "prior_entries": [
+      {
+        "jti": "grant-leaf-01",
+        "state": "COMMITTED"
+      }
+    ]
   }
 }
