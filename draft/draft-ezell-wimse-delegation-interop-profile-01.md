@@ -333,6 +333,18 @@ HTTP header field as a strict UTF-8 JSON array of compact JWS
 {{RFC7515}} strings, encoded using unpadded `base64url` ({{RFC4648}},
 Section 5).
 
+A PEP MUST reject expired grants (`exp` past current time within configured skew) with HTTP 401 Unauthorized.
+
+For each referenced status list the PEP MUST validate the signature, required claims, list URI binding and key authority under the current trust policy. These rules apply the status check in Section 6.5 of [I-D.asor-wimse-agent-delegation-chain] to the profile.
+
+* A PEP MUST enforce every applicable deadline. It MUST have a list `exp` or a configured `max_status_age`, or both. It MUST exclude a list whose `iat` exceeds `now` plus the stated clock tolerance. Tolerance never extends a deadline. It MUST require `now < exp` when present and `0 <= now - iat < max_status_age` when configured, using the list's `iat`. For a cached answer it MUST also require `now < resolved_at + ttl`, using a configured finite reuse interval when `ttl` is absent. Without either reuse bound it MUST NOT reuse that copy. An answer is cached for every check except the one for which it was retrieved. Only successful retrieval advances `resolved_at`. A cache read, transfer, restart or failed refresh does not. Retrieving the same token cannot extend its `exp` or its issuance-age limit.
+* For the same trusted Status Issuer and list URI, a later `iat` within the allowed future-clock tolerance supersedes an earlier one once signature, required claims, URI binding and key authority have been validated. The PEP MUST apply this ordering even if the newer list has expired or lacks the requested index. Expiry or eviction MUST NOT reinstate the earlier list. Key rotation alone does not change the Status Issuer. Equal `iat` values and retrieval order do not establish precedence. If usable entries disagree and no trusted rule orders them, status is unknown.
+* While relying on a list the PEP MUST retain the Status Issuer, URI and `iat` of each discarded token that counts for ordering. A pre-restart or transferred cached token MUST be excluded unless accompanied by the complete record for that scope as of restart or transfer, including an explicit empty record when nothing was discarded. This applies on first use of a transferred token, too.
+* If no usable candidate remains, the PEP MUST attempt retrieval from a trusted URI within the decision deadline. A previous attempt for that URI in this check counts. A prohibited or unavailable path counts as failure. A successful response MUST be evaluated under the same rules.
+* A selected `VALID` entry satisfies only that status check. The PEP MUST deny if any applicable status is revoked or unknown. The first such finding in root-to-leaf order determines the ASOR status name. The profile selects the HTTP response as follows. The response MUST NOT identify the hop.
+* If a current, authoritative assertion establishes revocation at any hop (including an applicable `INVALID` or `SUSPENDED` entry, whether cached or refreshed), the PEP MUST return HTTP 401 Unauthorized with a DPoP `invalid_token` challenge [RFC9449] and record `outcome_class = policy` and `reason_code = revoked`. It MUST NOT record suspension as permanent revocation. An expired suspension does not establish current suspension.
+* If status remains unknown and no current revocation has been established, the PEP MUST fail closed with HTTP 503 Service Unavailable and `outcome_class = availability`. The PEP MUST use `status_unknown` for incomplete ordering history, an excluded older token with no usable successor, unordered conflicting usable values or an unmapped value. Otherwise the PEP MUST use `revocation_unreachable` for a required lookup blocked by unreachability or timeout, `revocation_stale` for a missed freshness deadline without a usable replacement, and `status_unknown` for any other unresolved status. Record the retrieval outcome separately. These reason codes are profile diagnostics for the ASOR `status_unknown` outcome.
+
 * **Inner JWS JSON Parsing:** Both the protected header JSON and the
   payload JSON inside each compact JWS `DT_i` MUST be valid strict
   UTF-8 JSON (RFC 8259) with **no duplicate member names**.
@@ -1036,7 +1048,7 @@ Implementations SHOULD pass valid baseline flows:
   `[0, max_status_age)` (e.g., `299s` for `max_status_age = 300`,
   anchored to status list `iat`) and
   `current_time < exp + clock_skew_secs` succeeds without triggering
-  stale-status fail-closed handling.
+  stale-status fail-closed handling. Tests an otherwise usable list issued 299 seconds ago and retrieved 279 seconds ago with `max_status_age = 300`. POS-06 checks coincident clocks at 299 seconds. The companion cache-transfer control uses an established first use, a trusted resolver's original retrieval time and a complete record of no discarded lists.
 
 * **POS-05**: Token with `iat == current_time + clock_skew_secs` (and
   `nbf == current_time + clock_skew_secs` when present) is accepted
@@ -1078,6 +1090,7 @@ zero-arrival assertions on denied requests, the harness MUST identify
 
 | ID | Condition | Outcome | Reason | Code |
 | :--- | :--- | :--- | :--- | :--- |
+
 | `NEG-01` | Scope widen or dupe | DENY | `scope_widened` | 403 |
 | `NEG-02` | Broken `par_hash` | DENY | `invalid_parent_hash` | 403 |
 | `NEG-03` | Depth limit / missing | DENY | `depth_exceeded` | 403 |
@@ -1150,6 +1163,22 @@ identifiers defined in this document rather than ad-hoc aliases):
      the `urn:ietf:params:wimse:error` sub-namespace for profile
      error identifiers
      (`urn:ietf:params:wimse:error:<hyphenated-reason-code>`).
+
+* Refined single-use grant error handling by separating confirmed replay (NEG-10a, HTTP 403, `urn:ietf:params:wimse:error:grant-replayed`) from request-level post-dispatch in-flight retry (NEG-10b, HTTP 409/503, `urn:ietf:params:wimse:error:operation-in-flight` / `urn:ietf:params:wimse:error:action-in-flight`) and pre-dispatch worker halt / non-execution verification (NEG-10c, HTTP 409/503/403), incorporating use cases contributed via EMILIA Protocol.
+* Expanded Section 3.4 to decouple grant redemption from side-effect action tracking, defining provider reconciliation rules for confirmed execution, authoritative non-execution with re-authorization requirements, and unresolved provider states.
+* Updated Problem Statement, Audit Correlation, and Security Considerations to reflect ambiguous-outcome state tracking.
+* Incorporated unenforceable aggregate constraint handling (NEG-13, HTTP 503, `outcome_class = could_not_verify` / `reason_code = unenforceable_constraint`) for stateless or offline PEPs, alongside coordinated allocation references to `draft-asor-wimse-agent-delegation-chain` Section 9.4.
+* Aligned Section 3.5 freshness semantics with `draft-asor-wimse-agent-delegation-chain` Section 6.5: anchored `max_status_age` to the status list's `iat`, changed freshness eligibility to the half-open interval `[0, max_status_age)` (treating `age == max_status_age` as unusable), applied all configured and signed deadlines, specified cache continuity across restart and transfer, and distinguished `status_unknown` (conflicts/unmapped values) from `revocation_unreachable` and explicit `revoked` reason codes in the conformance matrix.
+* Added trust anchor key separation and per-issuer key registration constraints in Section 3.3, aligned `authorization_details` to `(type, scopes, constraints)`, noted the stricter depth rule relative to step 3, clarified step 7 / step 8 references in Section 1.1, and linked audit correlation (`jti`, `par_hash`) to `draft-gilda-audit-agent-audit-record` Section 4.7.
+* Added trust-plane / enforcement-plane cross-reference note in Section 2.1 pointing to Sections 10.1.1, 10.5, 10.7, 10.9, and 10.10 of `draft-tanase-ain-authoritative-resolution-01`.
+* Added `SHOULD` 8-16 KB header sizing budget and HTTP 431 fail-closed handling for `WIMSE-Delegation-Chain` in Section 3.3.
+* Required signed-answer binding control and `DT_0` `client_id` seed alignment in `POS-03` (Section 5.1).
+* Aligned Section 4 with the `nti-spec` receipt JSON schema and fail-closed `INCONCLUSIVE` verdict mapping from `conformance/schema/`.
+* Added support for chain-scoped `DT_0.sub` principal references resolvable only by the root issuer ([I-D.molas-agent-principal-refs]) with byte-for-byte equality constraints across hops, and updated MCP Streamable HTTP transport bindings to MCP Revision 2026-07-28 with RFC 9728 Protected Resource Metadata discovery and DPoP challenge parameters.
+* Incorporated the recomputable `receiver_observation` evidence bundle (`protected_receiver_id`, `in_scope_paths` with `coverage_complete`, `denied_at_unix`, `denial_reason_code`, `observation_deadline_unix` with clock source, `arrival_log_digest` with algorithm and canonicalization, and the three-state outcome enum `refuted` / `supported` / `unverified`) into Section 5.2.1, preserving the rule that partial coverage cannot be reported as `supported`.
+* Updated Section 5.2 conformance rows for `NEG-08a` (initial `revocation_unreachable` reason when `endpoint_reachable` is false on a 400s cache refresh) and `NEG-10c` (including `503` alongside `409` while unresolved, keeping `403` for confirmed pre-dispatch non-execution), and clarified receiver-observation attribution edge cases (`C1` vs `C2` and unattributed first records).
+* Refreshed Informative References with current WIMSE working group and related individual draft revisions.
+* Spelled out `Ezell Applied Intelligence` in full in the document header.
 
    * **Specification:** This document.
 

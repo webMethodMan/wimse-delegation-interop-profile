@@ -14,7 +14,7 @@ Autonomous and semi-autonomous agent workflows increasingly delegate across mult
 * **Monotonic Attenuation & Unenforceable Limits (`Section 3.2`):** Strict subset containment across `authorization_details` and `scope`, signer-versus-holder separation, and fail-closed `503` signaling (`could_not_verify`) when an offline/stateless Policy Enforcement Point (PEP) encounters aggregate constraints (`max_subtree`).
 * **Sender-Constrained Proof-of-Possession (`Section 3.3`):** DPoP proof verification binding HTTP method (`htm`), target URI (`htu`), grant hash (`ath`), and key thumbprint (`cnf.jkt`).
 * **Single-Use Grant Lifecycle & Ambiguous Retry Recovery (`Section 3.4`):** Atomic three-state tracking (`IN_FLIGHT`, `COMMITTED`, `ABORTED`) decoupling grant redemption from side-effect execution to distinguish confirmed replay (`grant-replayed`), same-request lost-response retries (`operation-in-flight`), cross-request action retries (`action-in-flight`), and pre-dispatch halt reconciliation.
-* **Revocation Freshness & Audit Correlation (`Sections 3.5 & 4`):** Inclusive cache-age bounds (`[0, max_status_age]`), chain-wide revocation enforcement without hop leakage, and structured Gate Decision Records (`allow`, `policy`, `availability`, `could_not_verify`).
+* **Revocation Freshness & Audit Correlation (`Sections 3.5 & 4`):** Strict list age from signed `iat` (`[0, max_status_age)`), separate cache reuse and ordering checks, chain-wide revocation enforcement without hop leakage, and structured Gate Decision Records (`allow`, `policy`, `availability`, `could_not_verify`).
 
 ## Interactive Tools
 
@@ -39,7 +39,7 @@ Free, browser-based companion utilities for `draft-ezell-wimse-delegation-intero
     ├── schema/
     │   └── fixture.schema.json              # Canonical JSON schema for positive & negative test vectors
     └── fixtures/
-        ├── positive/                        # POS-01 through POS-04
+        ├── positive/                        # POS-01 through POS-07
         └── negative/                        # NEG-01 through NEG-13 (including NEG-10a/b/c)
 ```
 
@@ -52,7 +52,8 @@ Free, browser-based companion utilities for `draft-ezell-wimse-delegation-intero
 | `POS-01` | Valid attenuated delegation chain with matching `aud`, `parent_hash`, and DPoP proof | `ALLOW` | `200` |
 | `POS-02` | Fresh single-use grant transitions `IN_FLIGHT` -> `COMMITTED` once | `ALLOW` | `200` |
 | `POS-03` | Post-dispatch lost-response recovery settles via provider reconciliation | `ALLOW` (cached receipt) | `200` |
-| `POS-04` | Cached revocation status at inclusive boundary (`299s` / `300s` for `300s` limit) | `ALLOW` | `200` |
+| `POS-04` | List age `299s`, cache age `279s`, list age limit `300s` | `ALLOW` | `200` |
+| `POS-06` | Both ages `299s`, limit `300s` | `ALLOW` | `200` |
 | `NEG-01` | Non-monotonic scope or capability widening | `DENY` (`policy`) | `403` |
 | `NEG-02` | Broken or missing `parent_hash` chain link | `DENY` (`policy`) | `403` |
 | `NEG-03` | Delegation hop count exceeds `max_depth` | `DENY` (`policy`) | `403` |
@@ -66,10 +67,13 @@ Free, browser-based companion utilities for `draft-ezell-wimse-delegation-intero
 | `NEG-10b` | Post-dispatch lost-response retry (`operation-in-flight` / `action-in-flight`) | `HOLD / AMBIGUOUS` | `409` / `503` |
 | `NEG-10c` | Pre-dispatch worker halt reconciliation (`ABORTED` + re-auth vs. open ambiguity) | `HOLD / DENY` | `409` / `403` |
 | `NEG-11` | Confirmed revocation of root, intermediate, or refreshed leaf (`invalid_token`) | `DENY` (`policy`) | `401` |
-| `NEG-12` | Stale revocation status beyond inclusive `max_status_age` (`301s` vs. `300s`) | `FAIL-CLOSED` (`availability`) | `503` |
+| `NEG-12` | Stale status at list age `301s` without a usable refresh | `FAIL-CLOSED` (`availability`) | `503` |
+| `NEG-12a` | List age `300s` at the strict limit, cache age `280s`, no usable refresh | `FAIL-CLOSED` (`availability`) | `503` |
 | `NEG-13` | Unenforceable aggregate constraint (`max_subtree`) at offline/stateless PEP | `FAIL-CLOSED` (`could_not_verify`) | `503` |
 
 ---
+
+For POS-04, POS-06, NEG-12 and NEG-12a, pair the envelope with the [signed status inputs and event sequence](conformance/controls/status-freshness/README.md). The aggregate fixture clock alone cannot establish status freshness. Companion controls cover supersession, restart, transfer and suspension expiry.
 
 ## Related Implementations & Interoperability Trials
 
