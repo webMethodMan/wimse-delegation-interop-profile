@@ -1,5 +1,6 @@
 {
   "id": "NEG-22b",
+  "schema_version": "1.0",
   "title": "Request path outside path_prefix",
   "section_ref": "Section 3.2.1",
   "binding": "mcp-http",
