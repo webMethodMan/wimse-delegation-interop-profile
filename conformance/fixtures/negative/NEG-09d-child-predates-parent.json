@@ -1,5 +1,6 @@
 {
   "id": "NEG-09d",
+  "schema_version": "1.0",
   "title": "Child pre-dates parent lifetime",
   "section_ref": "Section 3.2",
   "binding": "mcp-http",

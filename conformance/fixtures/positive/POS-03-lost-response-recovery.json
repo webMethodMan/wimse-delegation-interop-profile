@@ -1,5 +1,6 @@
 {
   "id": "POS-03",
+  "schema_version": "1.0",
   "title": "Reconciliation settles action to COMMITTED with cached receipt",
   "section_ref": "Section 5.1",
   "binding": "a2a-http",

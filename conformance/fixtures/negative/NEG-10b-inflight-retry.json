@@ -1,5 +1,6 @@
 {
   "id": "NEG-10b",
+  "schema_version": "1.0",
   "title": "IN_FLIGHT retry holds ambiguous",
   "section_ref": "Section 3.4",
   "binding": "mcp-http",

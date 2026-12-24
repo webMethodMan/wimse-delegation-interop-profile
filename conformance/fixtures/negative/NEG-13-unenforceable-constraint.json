@@ -1,5 +1,6 @@
 {
   "id": "NEG-13",
+  "schema_version": "1.0",
   "title": "Unenforceable aggregate constraint",
   "section_ref": "Section 3.2",
   "binding": "mcp-http",

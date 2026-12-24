@@ -1,5 +1,6 @@
 {
   "id": "NEG-11",
+  "schema_version": "1.0",
   "title": "Revoked token in delegation chain",
   "section_ref": "Section 3.5",
   "binding": "mcp-http",

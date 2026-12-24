@@ -1,5 +1,6 @@
 {
   "id": "NEG-06",
+  "schema_version": "1.0",
   "title": "Invalid DPoP proof or cnf.jkt binding",
   "section_ref": "Section 3.3",
   "binding": "mcp-http",

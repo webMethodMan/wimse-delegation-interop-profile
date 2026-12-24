@@ -1,5 +1,6 @@
 {
   "id": "NEG-18",
+  "schema_version": "1.0",
   "title": "Header exceeds 16,384 byte limit",
   "section_ref": "Section 2.3",
   "binding": "mcp-http",

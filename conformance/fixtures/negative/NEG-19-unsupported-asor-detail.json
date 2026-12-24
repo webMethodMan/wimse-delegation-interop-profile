@@ -1,5 +1,6 @@
 {
   "id": "NEG-19",
+  "schema_version": "1.0",
   "title": "Invalid or unsupported asor-04 detail",
   "section_ref": "Section 2.2",
   "binding": "mcp-http",

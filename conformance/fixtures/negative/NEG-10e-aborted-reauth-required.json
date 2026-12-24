@@ -1,5 +1,6 @@
 {
   "id": "NEG-10e",
+  "schema_version": "1.0",
   "title": "Confirmed ABORTED grant requires re-auth",
   "section_ref": "Section 3.4",
   "binding": "mcp-http",

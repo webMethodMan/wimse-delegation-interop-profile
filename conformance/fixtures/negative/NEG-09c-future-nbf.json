@@ -1,5 +1,6 @@
 {
   "id": "NEG-09c",
+  "schema_version": "1.0",
   "title": "Future nbf beyond clock skew",
   "section_ref": "Section 3.2",
   "binding": "mcp-http",

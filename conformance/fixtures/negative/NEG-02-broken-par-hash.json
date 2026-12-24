@@ -1,5 +1,6 @@
 {
   "id": "NEG-02",
+  "schema_version": "1.0",
   "title": "Broken parent linkage hash",
   "section_ref": "Section 2.2",
   "binding": "mcp-http",

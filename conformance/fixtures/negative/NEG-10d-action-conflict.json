@@ -1,5 +1,6 @@
 {
   "id": "NEG-10d",
+  "schema_version": "1.0",
   "title": "Changed operation fingerprint for action_id",
   "section_ref": "Section 3.4",
   "binding": "mcp-http",

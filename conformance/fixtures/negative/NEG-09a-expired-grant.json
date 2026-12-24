@@ -1,5 +1,6 @@
 {
   "id": "NEG-09a",
+  "schema_version": "1.0",
   "title": "Expired grant (exp)",
   "section_ref": "Section 3.2",
   "binding": "mcp-http",
