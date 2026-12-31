@@ -42,6 +42,7 @@ normative:
   RFC9449:
   RFC9457:
   RFC9728:
+  RFC10100:
   MCP:
     title: Model Context Protocol Specification (Revision 2026-07-28)
     author:
@@ -335,7 +336,22 @@ Section 5).
 
 A PEP MUST reject expired grants (`exp` past current time within configured skew) with HTTP 401 Unauthorized.
 
-For each referenced status list the PEP MUST validate the signature, required claims, list URI binding and key authority under the current trust policy. These rules apply the status check in Section 6.5 of {{I-D.asor-wimse-agent-delegation-chain}} to the profile.
+These rules refine the revocation check in step 7 of Section 6 of
+{{I-D.asor-wimse-agent-delegation-chain}}. For each referenced
+status list the PEP MUST validate the signature, required claims,
+list URI binding and key authority under the current trust policy.
+
+When a delegation token refers to a Token Status List (TSL) via
+`status.status_list`, the PEP MUST apply Section 8.3 of {{RFC10100}}
+to both retrieved and cached lists. Validate the delegation token
+before checking its status. Check the reference (Section 6.2 of
+{{RFC10100}}), the list token and all claims present as specified
+in Section 5 of {{RFC10100}}, including the binding of the list
+subject to the referenced URI. The index MUST be within the decoded
+list. No status value can be inferred from a list that fails
+validation. The ordering rule below uses authenticated
+issuer, URI and issuance metadata only to exclude an older list.
+It does not make an expired list or a missing entry usable.
 
 * For each list, the PEP MUST apply the time limits in Section 3.5.
   Apply the ordering rule below even when a list within the
@@ -955,13 +971,26 @@ For each status list in Section 2.3, `now` is the decision time
   check even if it is later than `now`.
 
 * **Cache reuse.** An answer is cached for every check except
-  the one for which it was retrieved. For reuse, also require
+  the one for which it was retrieved. `resolved_at` is the time
+  the PEP or its trusted resolver successfully retrieved this
+  copy. A resolver cache hit preserves that time. A copy fetched
+  before this check, including by background refresh, counts as
+  cached even on first delivery to the PEP. For reuse, require
   `now < resolved_at + ttl`. If `ttl` is absent, use a configured
   finite reuse interval. Without either bound the PEP MUST NOT
   reuse that copy. Only successful retrieval advances
   `resolved_at`. A cache read, transfer, restart or failed refresh
   does not. Retrieving the same token cannot extend its signed
   expiry or age limit.
+
+For TSL, the PEP MUST give the signed `exp` and `ttl` claims
+priority over HTTP cache headers (Section 8.2 of {{RFC10100}}).
+HTTP freshness cannot extend these limits or supply the
+configured reuse interval when `ttl` is absent. A present
+`ttl` in a JWT MUST be a positive JSON number even on first
+retrieval. An invalid value is not an absent claim. The strict
+reuse cutoff at equality is a rule of this profile in addition
+to the refresh guidance in Sections 8.3 and 13.7 of {{RFC10100}}.
 
 An unusable list alone does not determine the response. Apply
 Section 2.3 for ordering, retrieval and the final status decision.
@@ -1191,7 +1220,7 @@ identifiers defined in this document rather than ad-hoc aliases):
 * Expanded Section 3.4 to decouple grant redemption from side-effect action tracking, defining provider reconciliation rules for confirmed execution, authoritative non-execution with re-authorization requirements, and unresolved provider states.
 * Updated Problem Statement, Audit Correlation, and Security Considerations to reflect ambiguous-outcome state tracking.
 * Incorporated unenforceable aggregate constraint handling (NEG-13, HTTP 503, `outcome_class = could_not_verify` / `reason_code = unenforceable_constraint`) for stateless or offline PEPs, alongside coordinated allocation references to `draft-asor-wimse-agent-delegation-chain` Section 9.4.
-* Aligned Section 3.5 freshness semantics with `draft-asor-wimse-agent-delegation-chain` Section 6.5: anchored `max_status_age` to the status list's `iat`, changed freshness eligibility to the half-open interval `[0, max_status_age)` (treating `age == max_status_age` as unusable), applied all configured and signed deadlines, specified cache continuity across restart and transfer, and distinguished `status_unknown` (conflicts/unmapped values) from `revocation_unreachable` and explicit `revoked` reason codes in the conformance matrix.
+* Specified the profile freshness rules in Section 3.5: anchored `max_status_age` to the status list's `iat`, changed freshness eligibility to the half-open interval `[0, max_status_age)` (treating `age == max_status_age` as unusable), applied all configured and signed deadlines, specified cache continuity across restart and transfer, and distinguished `status_unknown` (conflicts/unmapped values) from `revocation_unreachable` and explicit `revoked` reason codes in the conformance matrix.
 * Added trust anchor key separation and per-issuer key registration constraints in Section 3.3, aligned `authorization_details` to `(type, scopes, constraints)`, noted the stricter depth rule relative to step 3, clarified step 7 / step 8 references in Section 1.1, and linked audit correlation (`jti`, `par_hash`) to `draft-gilda-audit-agent-audit-record` Section 4.7.
 * Added trust-plane / enforcement-plane cross-reference note in Section 2.1 pointing to Sections 10.1.1, 10.5, 10.7, 10.9, and 10.10 of `draft-tanase-ain-authoritative-resolution-01`.
 * Added `SHOULD` 8-16 KB header sizing budget and HTTP 431 fail-closed handling for `WIMSE-Delegation-Chain` in Section 3.3.
