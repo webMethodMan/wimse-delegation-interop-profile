@@ -1,0 +1,842 @@
+{
+  "kat_version": "0.1",
+  "kat_id": "wimse-delegation-interop-profile/field-bindings-kat/0.1",
+  "description": "Known-Answer-Test fixture set for declarative field_bindings extraction semantics (closed argument surface, whitespace-only handling, prototype-traversal rejection, RFC 6901 decoding edges, null vs absent, and rule precedence). Proposal for draft-ezell-wimse-delegation-interop-profile-04; non-normative for -03.",
+  "proposed_for": "draft-ezell-wimse-delegation-interop-profile-04",
+  "license": "BSD-3-Clause",
+  "reason_codes": [
+    "authorized",
+    "invalid_pointer",
+    "path_traversal_rejected",
+    "closed_surface_violation",
+    "missing_bound_value",
+    "whitespace_only_missing"
+  ],
+  "precedence": [
+    "invalid_pointer",
+    "path_traversal_rejected",
+    "closed_surface_violation",
+    "missing_bound_value",
+    "whitespace_only_missing"
+  ],
+  "cases": [
+    {
+      "id": "FB-KAT-01",
+      "title": "Valid manifest: every bound pointer resolves to a well-formed value",
+      "group": "baseline",
+      "section_ref": "3.2.1",
+      "notes": "Baseline ALLOW: three declared bindings, closed surface satisfied, every bound value present and non-whitespace. The extracted values then feed the existing 3.2.1 constraint checks.",
+      "manifest": {
+        "mapping_id": "mcp.save_report.v1",
+        "operation": "mcp:tool:save_report",
+        "field_bindings": [
+          {
+            "constraint_key": "path_prefix",
+            "pointer": "/destination/path",
+            "evaluator": "prefix_match"
+          },
+          {
+            "constraint_key": "max_amount",
+            "pointer": "/amount",
+            "evaluator": "numeric_upper_bound"
+          },
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/account_id",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "destination": {
+          "path": "/org/a/2026-Q4-report.md"
+        },
+        "amount": 1250,
+        "account_id": "acct-1234"
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "reason_code": "authorized",
+        "extracted": {
+          "path_prefix": "/org/a/2026-Q4-report.md",
+          "max_amount": 1250,
+          "allowed_resources": "acct-1234"
+        }
+      }
+    },
+    {
+      "id": "FB-KAT-02",
+      "title": "Padded non-whitespace string is a present value and is not trimmed",
+      "group": "baseline",
+      "section_ref": "3.2.1",
+      "notes": "Whitespace-only is missing; a string containing non-whitespace is a value and is extracted byte-for-byte (no trimming).",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/account_id",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "account_id": "  acct-1  "
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "reason_code": "authorized",
+        "extracted": {
+          "allowed_resources": "  acct-1  "
+        }
+      }
+    },
+    {
+      "id": "FB-KAT-03",
+      "title": "Numeric zero is a present value, not missing",
+      "group": "baseline",
+      "section_ref": "3.2.1",
+      "notes": "A truthiness-based missing check (for example JavaScript !value) would wrongly treat 0 as missing; 0 is a valid amount (>= 0).",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "max_amount",
+            "pointer": "/amount",
+            "evaluator": "numeric_upper_bound"
+          }
+        ]
+      },
+      "arguments": {
+        "amount": 0
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "reason_code": "authorized",
+        "extracted": {
+          "max_amount": 0
+        }
+      }
+    },
+    {
+      "id": "FB-KAT-04",
+      "title": "RFC 6901 escapes: ~1 decodes to / and ~0 decodes to ~",
+      "group": "rfc6901_escape",
+      "section_ref": "3.2.1; RFC 6901 Section 4",
+      "notes": "Pointer /a~1b addresses the member whose key is a/b; /c~0d/e addresses c~d then e.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/a~1b",
+            "evaluator": "exact_match_set"
+          },
+          {
+            "constraint_key": "path_prefix",
+            "pointer": "/c~0d/e",
+            "evaluator": "prefix_match"
+          }
+        ]
+      },
+      "arguments": {
+        "a/b": "acct-1",
+        "c~d": {
+          "e": "/org/a/report.md"
+        }
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "reason_code": "authorized",
+        "extracted": {
+          "allowed_resources": "acct-1",
+          "path_prefix": "/org/a/report.md"
+        }
+      }
+    },
+    {
+      "id": "FB-KAT-05",
+      "title": "~01 decodes once to literal ~1, not to /",
+      "group": "rfc6901_escape",
+      "section_ref": "3.2.1; RFC 6901 Section 4",
+      "notes": "A decoder that expands ~0 before ~1 (or re-decodes the result) would look up the key a/b, find nothing, and return missing_bound_value instead of ALLOW.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/a~01b",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "a~1b": "acct-literal"
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "reason_code": "authorized",
+        "extracted": {
+          "allowed_resources": "acct-literal"
+        }
+      }
+    },
+    {
+      "id": "FB-KAT-06",
+      "title": "The empty pointer is the whole arguments document",
+      "group": "rfc6901_pointer",
+      "section_ref": "3.2.1; RFC 6901 Section 5",
+      "notes": "arguments is a JSON string; the binding through \"\" extracts the root value itself.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": "acct-whole-document",
+      "expected": {
+        "decision": "ALLOW",
+        "reason_code": "authorized",
+        "extracted": {
+          "allowed_resources": "acct-whole-document"
+        }
+      }
+    },
+    {
+      "id": "FB-KAT-07",
+      "title": "The pointer / is the member with the empty key",
+      "group": "rfc6901_pointer",
+      "section_ref": "3.2.1; RFC 6901 Section 5",
+      "notes": "A single \"/\" addresses the member whose key is the empty string, not the whole document.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "": "acct-empty-key"
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "reason_code": "authorized",
+        "extracted": {
+          "allowed_resources": "acct-empty-key"
+        }
+      }
+    },
+    {
+      "id": "FB-KAT-08",
+      "title": "Array index 0 is valid and covers that index only",
+      "group": "rfc6901_index",
+      "section_ref": "3.2.1; RFC 6901 Section 4",
+      "notes": "Single-element array so the only leaf is covered by the declared pointer.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "max_amount",
+            "pointer": "/items/0/amount",
+            "evaluator": "numeric_upper_bound"
+          }
+        ]
+      },
+      "arguments": {
+        "items": [
+          {
+            "amount": 5
+          }
+        ]
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "reason_code": "authorized",
+        "extracted": {
+          "max_amount": 5
+        }
+      }
+    },
+    {
+      "id": "FB-KAT-09",
+      "title": "Invalid escape ~2 is an invalid pointer",
+      "group": "rfc6901_invalid",
+      "section_ref": "3.2.1; RFC 6901 Section 3",
+      "notes": "Only ~0 and ~1 exist; ~2 fails closed before any lookup.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/a~2b",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "a~2b": "acct-1"
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "invalid_pointer"
+      }
+    },
+    {
+      "id": "FB-KAT-10",
+      "title": "Trailing ~ is an invalid pointer",
+      "group": "rfc6901_invalid",
+      "section_ref": "3.2.1; RFC 6901 Section 3",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/a~",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "a~": "acct-1"
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "invalid_pointer"
+      }
+    },
+    {
+      "id": "FB-KAT-11",
+      "title": "Non-empty pointer without a leading / is invalid",
+      "group": "rfc6901_invalid",
+      "section_ref": "3.2.1; RFC 6901 Section 3",
+      "notes": "A JSON Pointer is either the empty string or starts with \"/\". Bare \"amount\" is invalid, not a root-level key.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "max_amount",
+            "pointer": "amount",
+            "evaluator": "numeric_upper_bound"
+          }
+        ]
+      },
+      "arguments": {
+        "amount": 10
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "invalid_pointer"
+      }
+    },
+    {
+      "id": "FB-KAT-12",
+      "title": "Array index with a leading zero (01) is invalid",
+      "group": "rfc6901_index",
+      "section_ref": "3.2.1; RFC 6901 Section 4",
+      "notes": "Array index grammar is \"0\" or [1-9][0-9]*; 01 is invalid_pointer and is checked before the closed-surface check.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "max_amount",
+            "pointer": "/items/01/amount",
+            "evaluator": "numeric_upper_bound"
+          }
+        ]
+      },
+      "arguments": {
+        "items": [
+          {
+            "amount": 5
+          }
+        ]
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "invalid_pointer"
+      }
+    },
+    {
+      "id": "FB-KAT-13",
+      "title": "Array token - names no existing element",
+      "group": "rfc6901_index",
+      "section_ref": "3.2.1; RFC 6901 Section 4",
+      "notes": "\"-\" is the JSON Patch append token; it addresses no existing array element and is invalid_pointer during extraction.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "max_amount",
+            "pointer": "/items/-/amount",
+            "evaluator": "numeric_upper_bound"
+          }
+        ]
+      },
+      "arguments": {
+        "items": [
+          {
+            "amount": 5
+          }
+        ]
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "invalid_pointer"
+      }
+    },
+    {
+      "id": "FB-KAT-14",
+      "title": "Non-numeric array index is invalid",
+      "group": "rfc6901_index",
+      "section_ref": "3.2.1; RFC 6901 Section 4",
+      "notes": "first is an ordinary object key, not an array index; when the target is an array the token is invalid_pointer.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "max_amount",
+            "pointer": "/items/first/amount",
+            "evaluator": "numeric_upper_bound"
+          }
+        ]
+      },
+      "arguments": {
+        "items": [
+          {
+            "amount": 5
+          }
+        ]
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "invalid_pointer"
+      }
+    },
+    {
+      "id": "FB-KAT-15",
+      "title": "Well-formed but out-of-range array index is a missing bound value",
+      "group": "rfc6901_index",
+      "section_ref": "3.2.1; RFC 6901 Section 4",
+      "notes": "Index 0 is syntactically valid; the array is empty, so the pointer resolves to no value. This is missing_bound_value, not invalid_pointer.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "max_amount",
+            "pointer": "/items/0/amount",
+            "evaluator": "numeric_upper_bound"
+          }
+        ]
+      },
+      "arguments": {
+        "items": []
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "missing_bound_value"
+      }
+    },
+    {
+      "id": "FB-KAT-16",
+      "title": "Prototype traversal token __proto__ is rejected",
+      "group": "traversal",
+      "section_ref": "3.2.1",
+      "notes": "The decoded manifest pointer contains the token __proto__. Even though the leaf is declared, traversal fails closed first.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/__proto__/isAdmin",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "__proto__": {
+          "isAdmin": "true"
+        }
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "path_traversal_rejected"
+      }
+    },
+    {
+      "id": "FB-KAT-17",
+      "title": "Prototype traversal token constructor is rejected",
+      "group": "traversal",
+      "section_ref": "3.2.1",
+      "notes": "constructor is rejected the same way as __proto__, whether or not the runtime would actually traverse it.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/constructor/name",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "constructor": {
+          "name": "acct-1"
+        }
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "path_traversal_rejected"
+      }
+    },
+    {
+      "id": "FB-KAT-18",
+      "title": "Prototype traversal token prototype is rejected",
+      "group": "traversal",
+      "section_ref": "3.2.1",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/prototype/role",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "prototype": {
+          "role": "admin"
+        }
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "path_traversal_rejected"
+      }
+    },
+    {
+      "id": "FB-KAT-19",
+      "title": "Closed surface: extra top-level leaf is rejected",
+      "group": "closed_surface",
+      "section_ref": "3.2.1",
+      "notes": "note is not declared by any binding, so the arguments surface is not closed.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "max_amount",
+            "pointer": "/amount",
+            "evaluator": "numeric_upper_bound"
+          },
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/account_id",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "amount": 10,
+        "account_id": "acct-1",
+        "note": "hello"
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "closed_surface_violation"
+      }
+    },
+    {
+      "id": "FB-KAT-20",
+      "title": "Closed surface: undeclared sibling under the same container is rejected",
+      "group": "closed_surface",
+      "section_ref": "3.2.1",
+      "notes": "A declared pointer covers itself and its descendants only; /destination/path does not declare /destination/mode.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "path_prefix",
+            "pointer": "/destination/path",
+            "evaluator": "prefix_match"
+          }
+        ]
+      },
+      "arguments": {
+        "destination": {
+          "path": "/org/a/r.txt",
+          "mode": "overwrite"
+        }
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "closed_surface_violation"
+      }
+    },
+    {
+      "id": "FB-KAT-21",
+      "title": "A binding to /items/0/amount covers index 0 only, not every element",
+      "group": "closed_surface",
+      "section_ref": "3.2.1",
+      "notes": "Settles the open question in the review note: index 1 is an undeclared leaf, so an implementation that read the binding as every-element would wrongly ALLOW.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "max_amount",
+            "pointer": "/items/0/amount",
+            "evaluator": "numeric_upper_bound"
+          }
+        ]
+      },
+      "arguments": {
+        "items": [
+          {
+            "amount": 5
+          },
+          {
+            "amount": 6
+          }
+        ]
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "closed_surface_violation"
+      }
+    },
+    {
+      "id": "FB-KAT-22",
+      "title": "Closed surface: a present null leaf must be declared",
+      "group": "closed_surface",
+      "section_ref": "3.2.1",
+      "notes": "currency is null, but it is a present leaf on the arguments surface. An implementation that drops null keys before the surface check would wrongly ALLOW.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "max_amount",
+            "pointer": "/amount",
+            "evaluator": "numeric_upper_bound"
+          }
+        ]
+      },
+      "arguments": {
+        "amount": 10,
+        "currency": null
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "closed_surface_violation"
+      }
+    },
+    {
+      "id": "FB-KAT-23",
+      "title": "Closed surface: a leaf that ends above a declared pointer is undeclared",
+      "group": "closed_surface",
+      "section_ref": "3.2.1",
+      "notes": "/destination is a scalar leaf, while only /destination/path is declared. The leaf is not at or below a declared pointer, so it is a closed_surface_violation rather than missing_bound_value.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "path_prefix",
+            "pointer": "/destination/path",
+            "evaluator": "prefix_match"
+          }
+        ]
+      },
+      "arguments": {
+        "destination": "not-an-object"
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "closed_surface_violation"
+      }
+    },
+    {
+      "id": "FB-KAT-24",
+      "title": "Whitespace-only string (spaces) is treated as missing",
+      "group": "whitespace_only",
+      "section_ref": "3.2.1",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/account_id",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "account_id": "   "
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "whitespace_only_missing"
+      }
+    },
+    {
+      "id": "FB-KAT-25",
+      "title": "Whitespace-only string (mixed Unicode whitespace) is treated as missing",
+      "group": "whitespace_only",
+      "section_ref": "3.2.1",
+      "notes": "Tab, newline, U+3000 IDEOGRAPHIC SPACE and a trailing space; the value strips to the empty string under Unicode White_Space.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/account_id",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "account_id": "\t\n\u3000 "
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "whitespace_only_missing"
+      }
+    },
+    {
+      "id": "FB-KAT-26",
+      "title": "Empty string is treated as missing",
+      "group": "whitespace_only",
+      "section_ref": "3.2.1",
+      "notes": "The empty string strips to empty; the rule is stated as \"the whitespace-stripped form is empty\" so that \"\" and \"   \" share one reason code.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/account_id",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "account_id": ""
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "whitespace_only_missing"
+      }
+    },
+    {
+      "id": "FB-KAT-27",
+      "title": "Present null at a declared binding pointer cannot satisfy the binding",
+      "group": "null_vs_absent",
+      "section_ref": "3.2.1",
+      "notes": "/amount is declared, so the surface is closed; a present null is not a value and fails as missing_bound_value (not closed_surface_violation, not whitespace_only_missing).",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "max_amount",
+            "pointer": "/amount",
+            "evaluator": "numeric_upper_bound"
+          }
+        ]
+      },
+      "arguments": {
+        "amount": null
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "missing_bound_value"
+      }
+    },
+    {
+      "id": "FB-KAT-28",
+      "title": "Absent declared key fails the same way as null",
+      "group": "null_vs_absent",
+      "section_ref": "3.2.1",
+      "notes": "account_id is supplied and valid, but the declared /amount key is absent; manifest order resolves /amount first, giving missing_bound_value.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "max_amount",
+            "pointer": "/amount",
+            "evaluator": "numeric_upper_bound"
+          },
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/account_id",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "account_id": "acct-1"
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "missing_bound_value"
+      }
+    },
+    {
+      "id": "FB-KAT-29",
+      "title": "Precedence: traversal beats closed surface",
+      "group": "precedence",
+      "section_ref": "3.2.1",
+      "notes": "The unlisted /__proto__/isAdmin leaf is both a traversal token and an undeclared argument. Traversal wins: path_traversal_rejected.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/account_id",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "account_id": "acct-1",
+        "__proto__": {
+          "isAdmin": true
+        }
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "path_traversal_rejected",
+        "secondary_reason_codes": [
+          "closed_surface_violation"
+        ]
+      }
+    },
+    {
+      "id": "FB-KAT-30",
+      "title": "Precedence: closed surface beats whitespace-only",
+      "group": "precedence",
+      "section_ref": "3.2.1",
+      "notes": "note is an undeclared leaf whose value happens to be whitespace-only. Closed surface wins: closed_surface_violation; the whitespace rule applies only to bound values.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "allowed_resources",
+            "pointer": "/account_id",
+            "evaluator": "exact_match_set"
+          }
+        ]
+      },
+      "arguments": {
+        "account_id": "acct-1",
+        "note": "   "
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "closed_surface_violation",
+        "secondary_reason_codes": [
+          "whitespace_only_missing"
+        ]
+      }
+    },
+    {
+      "id": "FB-KAT-31",
+      "title": "Precedence: closed surface beats a null bound value",
+      "group": "precedence",
+      "section_ref": "3.2.1",
+      "notes": "/amount is null (missing_bound_value) and /currency is undeclared. Closed surface is checked before bound values: closed_surface_violation.",
+      "manifest": {
+        "field_bindings": [
+          {
+            "constraint_key": "max_amount",
+            "pointer": "/amount",
+            "evaluator": "numeric_upper_bound"
+          }
+        ]
+      },
+      "arguments": {
+        "amount": null,
+        "currency": "USD"
+      },
+      "expected": {
+        "decision": "DENY",
+        "reason_code": "closed_surface_violation",
+        "secondary_reason_codes": [
+          "missing_bound_value"
+        ]
+      }
+    }
+  ]
+}

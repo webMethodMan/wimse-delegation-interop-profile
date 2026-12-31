@@ -1,0 +1,252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/webMethodMan/wimse-delegation-interop-profile/main/conformance/fixtures/field-bindings/field-bindings-kat.schema.json",
+  "title": "WIMSE field_bindings KAT fixture set (proposal for -04)",
+  "description": "JSON Schema for conformance/fixtures/field-bindings/field-bindings-kat.json: Known-Answer-Test cases fixing declarative field_bindings extraction semantics (closed argument surface, whitespace-only handling, prototype-traversal rejection, RFC 6901 edges, null vs absent, precedence). Non-normative for -03; proposed for draft-ezell-wimse-delegation-interop-profile-04.",
+  "type": "object",
+  "required": [
+    "kat_version",
+    "kat_id",
+    "description",
+    "license",
+    "reason_codes",
+    "precedence",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "kat_version": {
+      "const": "0.1"
+    },
+    "kat_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "proposed_for": {
+      "type": "string",
+      "minLength": 1
+    },
+    "license": {
+      "const": "BSD-3-Clause"
+    },
+    "reason_codes": {
+      "type": "array",
+      "minItems": 6,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/all_reason_codes"
+      }
+    },
+    "precedence": {
+      "type": "array",
+      "minItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/deny_reason_codes"
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 12,
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    }
+  },
+  "$defs": {
+    "all_reason_codes": {
+      "type": "string",
+      "enum": [
+        "authorized",
+        "invalid_pointer",
+        "path_traversal_rejected",
+        "closed_surface_violation",
+        "missing_bound_value",
+        "whitespace_only_missing"
+      ]
+    },
+    "deny_reason_codes": {
+      "type": "string",
+      "enum": [
+        "invalid_pointer",
+        "path_traversal_rejected",
+        "closed_surface_violation",
+        "missing_bound_value",
+        "whitespace_only_missing"
+      ]
+    },
+    "binding": {
+      "type": "object",
+      "required": [
+        "constraint_key",
+        "pointer"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "constraint_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pointer": {
+          "type": "string"
+        },
+        "evaluator": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "required": [
+        "field_bindings"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mapping_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "field_bindings": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/binding"
+          }
+        }
+      }
+    },
+    "case": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "group",
+        "section_ref",
+        "manifest",
+        "arguments",
+        "expected"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^FB-KAT-[0-9]{2}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "group": {
+          "type": "string",
+          "enum": [
+            "baseline",
+            "rfc6901_escape",
+            "rfc6901_pointer",
+            "rfc6901_index",
+            "rfc6901_invalid",
+            "traversal",
+            "closed_surface",
+            "whitespace_only",
+            "null_vs_absent",
+            "precedence"
+          ]
+        },
+        "section_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "notes": {
+          "type": "string"
+        },
+        "manifest": {
+          "$ref": "#/$defs/manifest"
+        },
+        "arguments": {},
+        "expected": {
+          "$ref": "#/$defs/expected"
+        }
+      }
+    },
+    "expected": {
+      "type": "object",
+      "required": [
+        "decision",
+        "reason_code"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "ALLOW",
+            "DENY"
+          ]
+        },
+        "reason_code": {
+          "$ref": "#/$defs/all_reason_codes"
+        },
+        "secondary_reason_codes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/deny_reason_codes"
+          }
+        },
+        "extracted": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "ALLOW"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "extracted"
+            ],
+            "properties": {
+              "reason_code": {
+                "const": "authorized"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "DENY"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason_code": {
+                "$ref": "#/$defs/deny_reason_codes"
+              }
+            },
+            "not": {
+              "required": [
+                "extracted"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
