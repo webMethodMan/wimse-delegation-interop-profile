@@ -57,3 +57,24 @@ HTTP response headers, Problem Details, effect counts, receiver arrivals and abs
 The four age controls AGE299, AGE300, AGE301 and SAME299 use one grant with an explicit status reference and a synthetic read operation. For AGE300 and AGE301 the expected decision remains a refusal with zero invocations. The offline record has no receiver log. Keep the required paths, mark coverage incomplete and record unverified. For AGE299 and SAME299 the example deadline and the all-zero digest describe a test target only. A live test must supply its own observation window, coverage evidence and actual log digest. The offline run cannot assert receiver coverage. For successful requests check the expected arrival count separately.
 
 The profile retains its nonnegative list-age floor when a maximum age is configured. The trials use zero clock tolerance. They exercise one status-bearing hop. A mixed chain's HTTP priority, timeouts, equal-issuance conflicts and the separate question of obtaining the same bytes again after losing history are outside this set. The static fixture validation workflow alone does not execute these controls.
+
+## TSL claim and HTTP cache boundaries
+
+These are input and cache checks for a JWT Status List Token.
+They precede the final decision. Use an otherwise valid list and
+grant, a matching URI and an in-range index. Use seconds, no local
+age cap, issuance at 80, expiry at 200 and retrieval at 90 unless
+overridden. For a cached copy check at 100. A cache hit never
+advances the retrieval time.
+
+| Input | Expected result for this copy |
+| --- | --- |
+| Freshly fetched at 100 with `ttl` equal to `0`, `-1`, `null`, `true` or `"10"` | Invalid claim even on first use. A configured interval cannot repair it. |
+| Cached, no `ttl`, HTTP `max-age=600` | No reuse without a configured interval. With an interval of 11 the time check passes. |
+| Cached, `ttl=9`, HTTP `max-age=600` | No reuse. The signed interval ended at 99. |
+| Cached, `ttl=60`, `exp=100`, HTTP `max-age=600` | Expired despite both cache lifetimes. |
+| Cached, `ttl=0.5`, check at 90.25 and 90.5 | A positive fraction is a valid JWT claim. Only the earlier check passes the profile time limits. |
+
+See RFC 10100 Sections 5.1, 8.2 and 8.3 and profile Section 3.5.
+These examples do not require an HTTP exchange. A failed check on
+one copy does not decide whether a replacement is available.

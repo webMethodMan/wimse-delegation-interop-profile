@@ -1,7 +1,7 @@
 """Offline examples for Sections 2.3 and 3.5. Run with Python 3.
 
-All times are integer seconds. The tests start with authenticated lists
-and exercise time eligibility, not the final HTTP decision. An absent
+These examples use integer seconds and authenticated inputs. They test
+time limits only and assume a well-formed ttl when present. An absent
 age cap is a list-level input, outside the HTTP envelope schema.
 """
 import unittest
@@ -65,7 +65,7 @@ class ListTimeTests(unittest.TestCase):
 
     def test_reuse(self):
         for ttl, fallback, usable in [
-            (11, None, True), (10, None, False), (0, 11, False),
+            (11, None, True), (10, None, False), (9, 11, False),
             (None, 11, True), (None, 10, False), (None, None, False),
         ]:
             with self.subTest(ttl=ttl, fallback=fallback):
