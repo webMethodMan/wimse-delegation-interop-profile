@@ -712,58 +712,57 @@ JSON Pointers {{RFC6901}}), extraction MUST apply the following rules.
 
 **Closed argument surface.** Enumerate every present leaf path in the incoming
 tool arguments. A leaf path is a pointer to a present value that is not a JSON
-object; an empty object contributes no leaf path. Arrays are addressed by the
-open `-04` array-handling decision noted below: under the proposed
-array-as-leaf rule an array is a leaf value and is not traversed for surface
-enumeration. Every scalar leaf -- including `null`, `0`, and `false` -- is a
-present leaf and MUST be enumerated. A key whose value is `null` is present and
-MUST be covered by the allowed set; an absent key contributes no leaf path and
-is distinct from a present `null`. Every present leaf pointer MUST appear in the
-manifest's allowed set; a present pointer absent from the allowed set MUST fail
-closed with an unexpected-argument denial. Naming a pointer in the manifest
-records that the gate considered it even when no constraint further restricts
-the value.
+object; an empty object contributes no leaf path. An array is traversed by index
+as described below; each element is enumerated at its index, and an empty array
+contributes no leaf path. Every scalar leaf -- including `null`, `0`, and
+`false` -- is a present leaf and MUST be enumerated. A key whose value is `null`
+is present and MUST be covered by the allowed set; an absent key contributes no
+leaf path and is distinct from a present `null`. Every present leaf pointer MUST
+appear in the manifest's allowed set; a present pointer absent from the allowed
+set MUST fail closed with `closed_surface_violation`. Naming a pointer in the
+manifest records that the gate considered it even when no constraint further
+restricts the value.
 
-A manifest pointer MUST be unique. A duplicate pointer MUST fail closed as an
-invalid manifest.
+A manifest pointer MUST be unique. A duplicate pointer MUST fail closed as
+`invalid_pointer`.
 
 **RFC 6901 decoding and pointer edges.** Decode manifest pointers with a single
 pass: `~1` decodes to `/`, `~0` decodes to `~`, and `~01` decodes to the literal
 key `~1` (not `/`). Any invalid escape (`~2` or a trailing `~`), or a non-empty
-pointer without a leading `/`, MUST fail closed as an invalid manifest pointer.
+pointer without a leading `/`, MUST fail closed as `invalid_pointer`.
 An empty pointer (`""`) addresses the whole arguments document; `"/"` addresses
 the member with the empty-string key `""`.
 
-Array-index syntax depends on the open `-04` array-handling decision below.
-Under the proposed array-as-leaf rule, no pointer resolves through an array, and
-a pointer that would traverse an array MUST fail closed as an argument type
-mismatch. If `-04` instead selects traversal into arrays, array-index tokens are
-syntactically valid only when they are `0` or match `[1-9][0-9]*`; `-`, leading
-zeros, and non-numeric tokens are invalid pointer syntax.
+Array traversal follows RFC 6901 Section 4. An array-index token is syntactically
+valid only when it is `0` or matches `[1-9][0-9]*`; `-`, leading zeros, and
+non-numeric tokens are invalid pointer syntax (`invalid_pointer`). A
+syntactically valid index that is out of range addresses no value
+(`missing_bound_value`). A pointer that names an array element covers that index
+only: sibling elements and any other array member are undeclared leaves and fail
+closed with `closed_surface_violation` unless separately bound. No wildcard
+array traversal is defined.
 
 **Whitespace-only strings.** For presence checks, a value is missing when the
 key is absent or its value is `null`, an empty string, or a whitespace-only
 string. A whitespace-only string is a string all of whose characters have the
-Unicode `White_Space` property. A whitespace-only value MUST be treated as a
-missing required argument, not as a valid string and not as a type mismatch.
+Unicode `White_Space` property. A whitespace-only value MUST fail closed with
+`whitespace_only_missing`, not as a valid string and not as a type mismatch.
 Zero and false remain valid values.
 
 **Traversal restrictions.** Pointer resolution MUST use own properties only. An
 extractor or manifest path that traverses a member named `__proto__`,
-`constructor`, or `prototype` MUST fail closed as an invalid manifest. Under the
-proposed array-as-leaf rule, extraction that traverses through an array MUST
-fail closed (argument type mismatch). No default value is substituted. Path
-matching is exact and case-sensitive.
+`constructor`, or `prototype` in a manifest pointer or in an argument leaf path
+MUST fail closed with `path_traversal_rejected`. No default value is substituted.
+Path matching is exact and case-sensitive.
 
-> **Open Question / Decision Point for `-04` (Array Handling):** Two candidate
-> rules are open, not silently mixed in this text. Option A (proposed here): an
-> array is a leaf for surface enumeration and pointer traversal through arrays
-> is rejected as an argument type mismatch. Option B (PR #30): pointers may
-> traverse arrays (`/items/0/amount` covers index 0 only). `-04` must select one
-> rule explicitly. PR #30's `conformance/fixtures/field-bindings/` currently
-> traverses arrays (e.g., `/items/0/amount` covers index 0 only), which diverges
-> from the array-as-leaf rule above; the fixtures and this text will be
-> reconciled once a rule is selected. This text adds no fixtures.
+**Error mapping.** Every extraction failure MUST fail closed with HTTP 403
+Forbidden (`action_unauthorized`,
+`urn:ietf:params:wimse:error:action-unauthorized`, `outcome_class = policy`).
+The specific cause is carried in an optional RFC 9457 Problem Details extension
+member `field_binding_reason`, present only on this denial, with one of the five
+values: `invalid_pointer`, `path_traversal_rejected`, `closed_surface_violation`,
+`missing_bound_value`, or `whitespace_only_missing`. `detail` remains
+human-readable prose.
 
 **Ordering.** Extraction failures follow the host profile's first-failure-wins
 check order. Within extraction the precedence is: invalid pointer / prototype
