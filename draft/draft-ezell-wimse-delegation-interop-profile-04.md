@@ -715,7 +715,7 @@ tool arguments. A leaf path is a pointer to a present value that is not a JSON
 object; an empty object contributes no leaf path. Arrays are addressed by the
 open `-04` array-handling decision noted below: under the proposed
 array-as-leaf rule an array is a leaf value and is not traversed for surface
-enumeration. Every scalar leaf — including `null`, `0`, and `false` — is a
+enumeration. Every scalar leaf -- including `null`, `0`, and `false` -- is a
 present leaf and MUST be enumerated. A key whose value is `null` is present and
 MUST be covered by the allowed set; an absent key contributes no leaf path and
 is distinct from a present `null`. Every present leaf pointer MUST appear in the
