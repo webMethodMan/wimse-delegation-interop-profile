@@ -713,16 +713,16 @@ JSON Pointers {{RFC6901}}), extraction MUST apply the following rules.
 **Closed argument surface.** Enumerate every present leaf path in the incoming
 tool arguments. A leaf path is a pointer to a present value that is not a JSON
 object; an empty object contributes no leaf path. Arrays are addressed by the
-explicit `-04` choice in "Explicit `-04` decision point — array handling"
-below: under the proposed array-as-leaf rule an array is a leaf value and is
-not traversed for surface enumeration. Every scalar leaf — including `null`,
-`0`, and `false` — is a present leaf and MUST be enumerated. A key whose value
-is `null` is present and MUST be covered by the allowed set; an absent key
-contributes no leaf path and is distinct from a present `null`. Every present
-leaf pointer MUST appear in the manifest's allowed set; a present pointer absent
-from the allowed set MUST fail closed with an unexpected-argument denial. Naming
-a pointer in the manifest records that the gate considered it even when no
-constraint further restricts the value.
+open `-04` array-handling decision noted below: under the proposed
+array-as-leaf rule an array is a leaf value and is not traversed for surface
+enumeration. Every scalar leaf — including `null`, `0`, and `false` — is a
+present leaf and MUST be enumerated. A key whose value is `null` is present and
+MUST be covered by the allowed set; an absent key contributes no leaf path and
+is distinct from a present `null`. Every present leaf pointer MUST appear in the
+manifest's allowed set; a present pointer absent from the allowed set MUST fail
+closed with an unexpected-argument denial. Naming a pointer in the manifest
+records that the gate considered it even when no constraint further restricts
+the value.
 
 A manifest pointer MUST be unique. A duplicate pointer MUST fail closed as an
 invalid manifest.
@@ -734,13 +734,12 @@ pointer without a leading `/`, MUST fail closed as an invalid manifest pointer.
 An empty pointer (`""`) addresses the whole arguments document; `"/"` addresses
 the member with the empty-string key `""`.
 
-Array-index syntax depends on the explicit `-04` choice below. Under the
-proposed array-as-leaf rule, no pointer resolves through an array, and a pointer
-that would traverse an array MUST fail closed as an argument type mismatch.
-Under the PR #30 traversal rule, array-index tokens are syntactically valid only
-when they are `0` or match `[1-9][0-9]*`; `-`, leading zeros, and non-numeric
-tokens are invalid pointer syntax. `-04` must select one rule (see Conformance
-fixtures for the divergence from PR #30 on this point).
+Array-index syntax depends on the open `-04` array-handling decision below.
+Under the proposed array-as-leaf rule, no pointer resolves through an array, and
+a pointer that would traverse an array MUST fail closed as an argument type
+mismatch. If `-04` instead selects traversal into arrays, array-index tokens are
+syntactically valid only when they are `0` or match `[1-9][0-9]*`; `-`, leading
+zeros, and non-numeric tokens are invalid pointer syntax.
 
 **Whitespace-only strings.** For presence checks, a value is missing when the
 key is absent or its value is `null`, an empty string, or a whitespace-only
@@ -751,29 +750,26 @@ Zero and false remain valid values.
 
 **Traversal restrictions.** Pointer resolution MUST use own properties only. An
 extractor or manifest path that traverses a member named `__proto__`,
-`constructor`, or `prototype` MUST fail closed as an invalid manifest. Under
-Option A below, extraction that traverses through an array MUST fail closed
-(argument type mismatch). No default value is substituted. Path matching is
-exact and case-sensitive.
+`constructor`, or `prototype` MUST fail closed as an invalid manifest. Under the
+proposed array-as-leaf rule, extraction that traverses through an array MUST
+fail closed (argument type mismatch). No default value is substituted. Path
+matching is exact and case-sensitive.
 
-**Explicit `-04` decision point — array handling:** two candidate rules are
-open, not silently mixed in this text. Option A (proposed here): an array is a
-leaf for surface enumeration and pointer traversal through arrays is rejected as
-an argument type mismatch. Option B (PR #30): pointers may traverse arrays
-(`/items/0/amount` covers index 0 only). `-04` must select one rule explicitly;
-the fixtures and this text should then be aligned to that choice.
+> **Open Question / Decision Point for `-04` (Array Handling):** Two candidate
+> rules are open, not silently mixed in this text. Option A (proposed here): an
+> array is a leaf for surface enumeration and pointer traversal through arrays
+> is rejected as an argument type mismatch. Option B (PR #30): pointers may
+> traverse arrays (`/items/0/amount` covers index 0 only). `-04` must select one
+> rule explicitly. PR #30's `conformance/fixtures/field-bindings/` currently
+> traverses arrays (e.g., `/items/0/amount` covers index 0 only), which diverges
+> from the array-as-leaf rule above; the fixtures and this text will be
+> reconciled once a rule is selected. This text adds no fixtures.
 
 **Ordering.** Extraction failures follow the host profile's first-failure-wins
 check order. Within extraction the precedence is: invalid pointer / prototype
-traversal → closed argument surface → missing / whitespace-only required
-argument → range/constraint evaluation. A missing or whitespace-only required
+traversal -> closed argument surface -> missing / whitespace-only required
+argument -> range/constraint evaluation. A missing or whitespace-only required
 argument therefore precedes range/constraint evaluation.
-
-**Conformance fixtures.** This text adds no fixtures. PR #30's
-`conformance/fixtures/field-bindings/` currently traverses arrays (e.g.,
-`/items/0/amount` covers index 0 only), which diverges from the array-as-leaf
-rule above; `-04` must choose one explicitly and fixtures will be reconciled
-once a rule is selected.
 
 ## Proof-of-Possession Binding, Chain Authorization, and Trust Anchors
 
